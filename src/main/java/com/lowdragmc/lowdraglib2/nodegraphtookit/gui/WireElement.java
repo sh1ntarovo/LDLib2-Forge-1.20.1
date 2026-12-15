@@ -264,7 +264,7 @@ public class WireElement extends GraphElement<WireModel> {
         var graphView = getGraphView();
         if (graphView == null) return new Vector2f();
         var nodeModel = port.getNodeModel();
-        boolean collapsed = nodeModel instanceof AbstractNodeModel anm && anm.isCollapsed();
+        boolean collapsed = (Object) nodeModel instanceof AbstractNodeModel anm && anm.isCollapsed();
         if (collapsed && graphView.getModelElement(nodeModel) instanceof NodeElement nodeElement
                 && nodeElement.getNodeTittle() != null) {
             var title = nodeElement.getNodeTittle();
@@ -461,7 +461,7 @@ public class WireElement extends GraphElement<WireModel> {
         var minJog = Math.max(WireRouter.DEFAULT_MIN_JOG, Math.max(fromOffset, toOffset));
         var points = new ArrayList<Vector2f>();
         points.add(new Vector2f(from));
-        points.add(new Vector2f(chain.getFirst()));
+        points.add(new Vector2f(chain.get(0)));
         for (var i = 0; i + 1 < chain.size(); i++) {
             if (i % 2 == 1) {
                 points.add(new Vector2f(chain.get(i + 1)));
@@ -551,7 +551,7 @@ public class WireElement extends GraphElement<WireModel> {
         float dx = b.x - a.x, dy = b.y - a.y;
         float length2 = dx * dx + dy * dy;
         float t = length2 < 1e-6f ? 0f : ((point.x - a.x) * dx + (point.y - a.y) * dy) / length2;
-        t = Math.clamp(t, 0f, 1f);
+        t = net.minecraft.util.Mth.clamp(t, 0f, 1f);
         float ex = point.x - (a.x + t * dx);
         float ey = point.y - (a.y + t * dy);
         return (float) Math.sqrt(ex * ex + ey * ey);
@@ -576,7 +576,7 @@ public class WireElement extends GraphElement<WireModel> {
         if (input == null || input.size() < 3) return input;
 
         var out = new ArrayList<Vector2f>(input.size() * (cornerSegments + 1));
-        out.add(new Vector2f(input.getFirst()));
+        out.add(new Vector2f(input.get(0)));
 
         for (var i = 1; i < input.size() - 1; i++) {
             Vector2f A = input.get(i - 1);
@@ -635,7 +635,7 @@ public class WireElement extends GraphElement<WireModel> {
             out.add(P2);
         }
 
-        out.add(new Vector2f(input.getLast()));
+        out.add(new Vector2f(input.get(input.size() - 1)));
         return out;
     }
 

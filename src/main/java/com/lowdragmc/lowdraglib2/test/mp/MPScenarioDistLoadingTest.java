@@ -8,10 +8,12 @@ import com.lowdragmc.lowdraglib2.uitest.mp.MPScenarioOptions;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPSegment;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * The dist gate for the multi-process harness. The whole harness rests on one property: every
@@ -36,8 +38,10 @@ public class MPScenarioDistLoadingTest {
         }
 
         int scenarioCount = 0;
+        Set<String> registeredNames = new HashSet<>();
         for (var holder : registry) {
             var name = holder.annotation().name();
+            registeredNames.add(name);
             try {
                 // Instantiation is the moment the class links — this is where a client-only type in
                 // a synthetic lambda signature explodes, before define() even runs.
@@ -67,6 +71,14 @@ public class MPScenarioDistLoadingTest {
 
         if (scenarioCount == 0) {
             helper.fail("No MP scenarios registered - the scan or the registry wiring is broken");
+        }
+        // AutoRegistry logs and skips classes that fail to link. Iterating only successful entries
+        // cannot catch that failure, so the built-in regression scenarios must also be present.
+        for (var name : List.of("mp_sync_smoke", "mp_block_entity_sync", "mp_large_initial_menu")) {
+            if (!registeredNames.contains(name)) {
+                helper.fail("Built-in MP scenario '" + name + "' did not register on the dedicated dist; "
+                        + "check the annotation scan for a class-loading failure");
+            }
         }
         LDLib2.LOGGER.info("[mptest] {} MP scenario(s) define cleanly on the dedicated dist", scenarioCount);
         helper.succeed();

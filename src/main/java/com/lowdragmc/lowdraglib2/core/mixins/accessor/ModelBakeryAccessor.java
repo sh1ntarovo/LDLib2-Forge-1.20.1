@@ -21,9 +21,8 @@ public interface ModelBakeryAccessor {
     Map<ResourceLocation, UnbakedModel> getUnbakedCache();
 
     @Accessor
-    Map<ModelResourceLocation, UnbakedModel> getTopLevelModels();
+    Map<ResourceLocation, UnbakedModel> getTopLevelModels();
 
-    @Accessor
-    UnbakedModel getMissingModel();
 
 }
+

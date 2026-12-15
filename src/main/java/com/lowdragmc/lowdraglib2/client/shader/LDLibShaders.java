@@ -7,11 +7,12 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
 import lombok.Getter;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.minecraft.server.packs.resources.ResourceProvider;
+import net.minecraftforge.client.event.RegisterShadersEvent;
 import org.lwjgl.opengl.GL;
 
 import java.io.IOException;
@@ -19,9 +20,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
-import static com.mojang.blaze3d.vertex.VertexFormatElement.POSITION;
+import static com.mojang.blaze3d.vertex.DefaultVertexFormat.ELEMENT_POSITION;
+import com.google.common.collect.ImmutableMap;
 
 @OnlyIn(Dist.CLIENT)
 public class LDLibShaders {
@@ -73,7 +76,7 @@ public class LDLibShaders {
 	}
 
 	public static Shader load(Shader.ShaderType shaderType, ResourceLocation resourceLocation) {
-		return CACHE.computeIfAbsent(ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), "shaders/" + resourceLocation.getPath() + shaderType.shaderExtension), key -> {
+		return CACHE.computeIfAbsent(new ResourceLocation(resourceLocation.getNamespace(), "shaders/" + resourceLocation.getPath() + shaderType.shaderExtension), key -> {
 			try {
 				Shader shader = Shader.loadShader(shaderType, key);
 				LDLib2.LOGGER.debug("load shader {} resource {} success", shaderType, resourceLocation);
@@ -112,50 +115,65 @@ public class LDLibShaders {
 	/**
 	 * the vertex format for HSB color, three four of float
 	 */
-	public static final VertexFormatElement HSB_Alpha = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 4);
-	public static final VertexFormatElement AA = VertexFormatElement.register(VertexFormatElement.findNextId(), 0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 1);
+	public static final VertexFormatElement HSB_Alpha = new VertexFormatElement(0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 4);
+	public static final VertexFormatElement AA = new VertexFormatElement(0, VertexFormatElement.Type.FLOAT, VertexFormatElement.Usage.COLOR, 1);
 
-	public static VertexFormat HSB_VERTEX_FORMAT = VertexFormat.builder()
-			.add("Position", POSITION)
-			.add("HSB_ALPHA", HSB_Alpha)
-			.build();
+	public static VertexFormat HSB_VERTEX_FORMAT = new VertexFormat(ImmutableMap.of("Position", ELEMENT_POSITION, "HSB_ALPHA", HSB_Alpha));
 
     public static void registerShaders(RegisterShadersEvent registerShadersEvent) {
 		var resourceProvider = registerShadersEvent.getResourceProvider();
 		try {
-			registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+			// In 1.21 these shaders inherit the caller's blend state; the LDShaderInstance
+			// bridge prevents 1.20's legacy shader JSON defaults from replacing that state.
+			registerShadersEvent.registerShader(createShader(resourceProvider,
 							LDLib2.id("particle"), DefaultVertexFormat.PARTICLE),
 					shaderInstance -> particleShader = shaderInstance);
-			registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+			registerShadersEvent.registerShader(createShader(resourceProvider,
 							LDLib2.id("fast_blit"), DefaultVertexFormat.POSITION),
 					shaderInstance -> blitShader = shaderInstance);
-            registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+            registerShadersEvent.registerShader(createShader(resourceProvider,
                             LDLib2.id("visual_layer"), DefaultVertexFormat.POSITION_TEX),
                     shaderInstance -> visualLayerShader = shaderInstance);
-			registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+			registerShadersEvent.registerShader(createShader(resourceProvider,
 							LDLib2.id("sprite_blit"), DefaultVertexFormat.POSITION_TEX_COLOR),
 					shaderInstance -> spriteBlitShader = shaderInstance);
-			registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+			registerShadersEvent.registerShader(createShader(resourceProvider,
 							LDLib2.id("hsb_block"), HSB_VERTEX_FORMAT),
 					shaderInstance -> hsbShader = shaderInstance);
-			registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+			registerShadersEvent.registerShader(createShader(resourceProvider,
 							LDLib2.id("graph_wire"), DefaultVertexFormat.POSITION_TEX_COLOR),
 					shaderInstance -> graphWireShader = shaderInstance);
-            registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+            registerShadersEvent.registerShader(createShader(resourceProvider,
                             LDLib2.id("sdf_rect"), DefaultVertexFormat.POSITION),
                     shaderInstance -> SDFRect = shaderInstance);
-            registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+            registerShadersEvent.registerShader(createShader(resourceProvider,
                             LDLib2.id("gui_texture"), DefaultVertexFormat.POSITION_TEX_COLOR),
                     shaderInstance -> guiTexture = shaderInstance);
-            registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+            registerShadersEvent.registerShader(createShader(resourceProvider,
                             LDLib2.id("sdf_text"), DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP),
                     shaderInstance -> sdfText = shaderInstance);
-            registerShadersEvent.registerShader(new ShaderInstance(resourceProvider,
+            registerShadersEvent.registerShader(createShader(resourceProvider,
                             LDLib2.id("raster_text"), DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP),
                     shaderInstance -> rasterText = shaderInstance);
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
+    }
+
+
+    private static ShaderInstance createShader(ResourceProvider resourceProvider, ResourceLocation location,
+                                               VertexFormat format) throws IOException {
+        try {
+            var shader = LDShaderInstance.create(resourceProvider, location, format, Set.of());
+            if (shader == null) {
+                throw new IOException("Missing shader " + location);
+            }
+            return shader;
+        } catch (IOException e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IOException("Could not load shader " + location, e);
+        }
     }
 
 	public static boolean supportComputeShader() {

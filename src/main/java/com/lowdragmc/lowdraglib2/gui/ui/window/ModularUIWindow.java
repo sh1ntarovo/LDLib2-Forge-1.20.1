@@ -17,9 +17,9 @@ import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.neoforge.client.ClientHooks;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.client.ForgeHooksClient;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
@@ -385,8 +385,7 @@ public class ModularUIWindow implements OsWindowHost {
         var currentSurface = surface;
         if (current == null || currentSurface == null) return;
         var widget = modularUI.getWidget();
-        switch (event) {
-            case OsWindowEvent.CursorPos cursor -> {
+        if (event instanceof OsWindowEvent.CursorPos cursor) {
                 if (gesture != Gesture.NONE) {
                     applyGesture();
                     return;
@@ -407,8 +406,7 @@ public class ModularUIWindow implements OsWindowHost {
                         break;
                     }
                 }
-            }
-            case OsWindowEvent.MouseButton mouse -> {
+            } else if (event instanceof OsWindowEvent.MouseButton mouse) {
                 // Re-read the cursor rather than trusting the last CursorPos: a window created under
                 // the pointer, or one re-entered after the pointer was parked off-screen by
                 // CursorEnter, can take a click before any movement is reported.
@@ -432,25 +430,21 @@ public class ModularUIWindow implements OsWindowHost {
                     setButtonHeldByUI(mouse.button(), false);
                     widget.mouseReleased(mouseX, mouseY, mouse.button());
                 }
-            }
-            case OsWindowEvent.Scroll scroll -> {
+            } else if (event instanceof OsWindowEvent.Scroll scroll) {
                 modularUI.refreshHoveredElementAtScreen(mouseX, mouseY);
                 widget.mouseScrolled(mouseX, mouseY, scroll.deltaX(), scroll.deltaY());
-            }
-            case OsWindowEvent.Key key -> {
+            } else if (event instanceof OsWindowEvent.Key key) {
                 if (key.action() == GLFW.GLFW_RELEASE) {
                     widget.keyReleased(key.key(), key.scancode(), key.mods());
                 } else {
                     // PRESS and REPEAT both, so held arrows and backspace behave in a text field.
                     widget.keyPressed(key.key(), key.scancode(), key.mods());
                 }
-            }
-            case OsWindowEvent.Char typed -> {
+            } else if (event instanceof OsWindowEvent.Char typed) {
                 for (var character : Character.toChars(typed.codepoint())) {
                     widget.charTyped(character, typed.mods());
                 }
-            }
-            case OsWindowEvent.CursorEnter enter -> {
+            } else if (event instanceof OsWindowEvent.CursorEnter enter) {
                 if (!enter.entered()) {
                     // Park the pointer well outside so MOUSE_LEAVE fires and hover state clears;
                     // otherwise an element stays highlighted after the cursor has gone.
@@ -459,26 +453,20 @@ public class ModularUIWindow implements OsWindowHost {
                     modularUI.refreshHoveredElementAtScreen(mouseX, mouseY);
                     widget.mouseMoved(mouseX, mouseY);
                 }
-            }
-            case OsWindowEvent.FramebufferSize size -> {
+            } else if (event instanceof OsWindowEvent.FramebufferSize size) {
                 currentSurface.resize(size.width(), size.height(),
                         current.getWindowWidth(), current.getWindowHeight());
                 modularUI.init(currentSurface.guiScaledWidth(), currentSurface.guiScaledHeight());
-            }
-            case OsWindowEvent.Focus focus -> {
+            } else if (event instanceof OsWindowEvent.Focus focus) {
                 if (!focus.focused()) {
                     // A button released elsewhere never reports a RELEASE here, and a button believed
                     // held for ever is a drag that never ends.
                     buttonsHeldByUI = 0;
                 }
                 widget.setFocused(focus.focused());
-            }
-            case OsWindowEvent.FileDrop drop -> modularUI.onFilesDrop(drop.files(), currentSurface);
-            case OsWindowEvent.CloseRequest ignored -> onCloseRequested();
-            case OsWindowEvent.WindowPos ignored -> {
+            } else if (event instanceof OsWindowEvent.FileDrop drop) { modularUI.onFilesDrop(drop.files(), currentSurface); } else if (event instanceof OsWindowEvent.CloseRequest ignored) { onCloseRequested(); } else if (event instanceof OsWindowEvent.WindowPos ignored) {
                 // Recorded on the window; nothing in the UI depends on where it sits.
             }
-        }
     }
 
     /** Whether the UI believes {@code button} is held — see {@link #buttonsHeldByUI}. */
@@ -723,14 +711,15 @@ public class ModularUIWindow implements OsWindowHost {
             RenderSystem.disableBlend();
 
             // The gui projection Minecraft sets up for its own frame, against our target's size.
-            var farPlane = ClientHooks.getGuiFarPlane();
+            var farPlane = 21000.0f;
             var projection = new Matrix4f().setOrtho(0f,
                     (float) (target.width / guiScale),
                     (float) (target.height / guiScale),
                     0f, 1000f, farPlane);
             RenderSystem.setProjectionMatrix(projection, VertexSorting.ORTHOGRAPHIC_Z);
-            modelView.pushMatrix();
-            modelView.translation(0f, 0f, 10000f - farPlane);
+            modelView.pushPose();
+            modelView.setIdentity();
+            modelView.translate(0f, 0f, 10000f - farPlane);
             RenderSystem.applyModelViewMatrix();
             Lighting.setupFor3DItems();
 
@@ -738,7 +727,7 @@ public class ModularUIWindow implements OsWindowHost {
             renderContents(graphics, partialTick);
             graphics.flush();
 
-            modelView.popMatrix();
+            modelView.popPose();
             RenderSystem.applyModelViewMatrix();
         } finally {
             RenderSystem.restoreProjectionMatrix();

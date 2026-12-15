@@ -1,4 +1,5 @@
 {
+    "attributes": ["Position"],
     "vertex": "ldlib2:sdf_rect",
     "fragment": "ldlib2:sdf_rect",
     "samplers": [

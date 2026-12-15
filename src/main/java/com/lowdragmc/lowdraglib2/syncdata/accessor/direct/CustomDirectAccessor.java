@@ -10,10 +10,10 @@ import com.lowdragmc.lowdraglib2.syncdata.var.FieldVar;
 import com.lowdragmc.lowdraglib2.syncdata.var.IVar;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
-import com.mojang.serialization.JavaOps;
+import net.minecraft.nbt.NbtOps;
 import lombok.Getter;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -55,12 +55,12 @@ public class CustomDirectAccessor<TYPE> implements IDirectAccessor<TYPE>, IMarkF
 
     @Override
     public <T> T readDirectVar(DynamicOps<T> op, IVar<TYPE> var) {
-        return codec.encodeStart(op, var.value()).getOrThrow();
+        return codec.encodeStart(op, var.value()).getOrThrow(false, message -> { throw new IllegalArgumentException(message); });
     }
 
     @Override
     public <T> void writeDirectVar(DynamicOps<T> op, IVar<TYPE> var, T payload) {
-        var.set(codec.parse(op, payload).getOrThrow());
+        var.set(codec.parse(op, payload).getOrThrow(false, message -> { throw new IllegalArgumentException(message); }));
     }
 
     @Override
@@ -119,12 +119,12 @@ public class CustomDirectAccessor<TYPE> implements IDirectAccessor<TYPE>, IMarkF
         }
 
         /**
-         * Use the codec to mark the value. This will use the {@link JavaOps} to generate the mark.
+         * Use the codec to mark the value. This will use the {@link NbtOps} to generate the mark.
          */
         public Builder<TYPE> codecMark() {
             this.markFunction = new IMarkFunction.Simple<>(
-                    value -> codec.encodeStart(Platform.getFrozenRegistry().createSerializationContext(JavaOps.INSTANCE), value).getOrThrow(),
-                    (mark, value) -> !Objects.equals(mark, codec.encodeStart(Platform.getFrozenRegistry().createSerializationContext(JavaOps.INSTANCE), value).getOrThrow()));
+                    value -> codec.encodeStart(net.minecraft.resources.RegistryOps.create(NbtOps.INSTANCE, Platform.getFrozenRegistry()), value).getOrThrow(false, message -> { throw new IllegalArgumentException(message); }),
+                    (mark, value) -> !Objects.equals(mark, codec.encodeStart(net.minecraft.resources.RegistryOps.create(NbtOps.INSTANCE, Platform.getFrozenRegistry()), value).getOrThrow(false, message -> { throw new IllegalArgumentException(message); })));
             return this;
         }
 

@@ -31,6 +31,11 @@ public class Keymap {
     /** The chords one action answers to: the main one, and an optional second. */
     public record Bindings(KeyChord primary, KeyChord secondary) {
         public static final Bindings UNBOUND = new Bindings(KeyChord.UNBOUND, KeyChord.UNBOUND);
+        public static final com.mojang.serialization.Codec<Bindings> CODEC =
+                com.mojang.serialization.codecs.RecordCodecBuilder.create(instance -> instance.group(
+                        KeyChord.optionalField("primary").forGetter(Bindings::primary),
+                        KeyChord.optionalField("secondary").forGetter(Bindings::secondary)
+                ).apply(instance, Bindings::new));
 
         public static Bindings of(KeyChord primary, KeyChord secondary) {
             return new Bindings(primary, secondary);

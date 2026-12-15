@@ -45,21 +45,16 @@ public class TransformRefConfigurator extends ValueConfigurator<TransformRef> {
 
     @Override
     protected void onDropObject(@NotNull Object object) {
-        switch (object) {
-            case Transform transform -> {
+        if (object instanceof Transform transform) {
                 onValueUpdatePassively(new TransformRef(transform));
                 updateValue();
-            }
-            case UUID uuid -> {
+            } else if (object instanceof UUID uuid) {
                 onValueUpdatePassively(new TransformRef(uuid));
                 updateValue();
-            }
-            case ISceneObject sceneObject -> {
+            } else if (object instanceof ISceneObject sceneObject) {
                 onValueUpdatePassively(new TransformRef(sceneObject.id()));
                 updateValue();
-            }
-            default -> super.onDropObject(object);
-        }
+            } else { super.onDropObject(object); }
     }
 
     @Override

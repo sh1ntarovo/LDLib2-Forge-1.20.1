@@ -3,12 +3,12 @@ package com.lowdragmc.lowdraglib2.gui.hud;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.math.Size;
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.LayeredDraw;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.client.gui.overlay.IGuiOverlay;
+import net.minecraftforge.client.gui.overlay.ForgeGui;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -18,7 +18,12 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 @FunctionalInterface
-public interface ModularHudLayer extends LayeredDraw.Layer {
+public interface ModularHudLayer extends IGuiOverlay {
+
+    @Override
+    default void render(ForgeGui gui, GuiGraphics graphics, float partialTicks, int width, int height) {
+        render(graphics, partialTicks);
+    }
 
     @Nullable ModularUI getModularUI();
 
@@ -50,12 +55,10 @@ public interface ModularHudLayer extends LayeredDraw.Layer {
         return true;
     }
 
-    @Override
-    default void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
+    default void render(GuiGraphics graphics, float partialTicks) {
         var mui = getModularUI();
         if (mui == null) return;
         if (validModularUI(mui)) {
-            var partialTicks = deltaTracker.getGameTimeDeltaPartialTick(false);
             mui.getWidget().render(graphics, Integer.MAX_VALUE, Integer.MAX_VALUE, partialTicks);
         }
     }

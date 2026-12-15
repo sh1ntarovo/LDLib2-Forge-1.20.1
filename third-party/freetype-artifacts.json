@@ -1,0 +1,38 @@
+[
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar",
+    "sha256": "e1a7ab07106349d9a8a68f6860b7b73b353c502b81e662aca77f931c6fdd3de8"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-windows.jar",
+    "sha256": "022e59514b1ecb45249413ae62ad094971d7ac88c0dce9a32c627d06a3c01a1f"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-windows-x86.jar",
+    "sha256": "75a798a5f492e1376d05dc637a9105198e71d06f38a11e9bce1c5072e0d60b3a"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-windows-arm64.jar",
+    "sha256": "b589983ec143ff09acd8d9a215b4ef3f80750855646c1b96279066ea5e44f40c"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux.jar",
+    "sha256": "9fc63518a27b8ff1ab78196343710ce28e8000ce88f60be851a2d3db5beab8e9"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux-arm32.jar",
+    "sha256": "b2bf19772fb0080650580547fda4dd8f36129338601661449ad31432d2b04acd"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-linux-arm64.jar",
+    "sha256": "326ff6fa7d2165d57b53219d2c62e60036ebd260f94bdc2f58be4ad43f3b29af"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-macos.jar",
+    "sha256": "5ce38dc35766b290c656e54f1966e0c4cbec4df15236be43def7efe6ed01e528"
+  },
+  {
+    "url": "https://repo.maven.apache.org/maven2/org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3-natives-macos-arm64.jar",
+    "sha256": "18bd938d2abb9d0ea36a5d491790ec78e38908b459216a750f7bc1f85e3513fd"
+  }
+]

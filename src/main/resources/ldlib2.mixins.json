@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.lowdragmc.lowdraglib2.core.mixins",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
   "plugin": "com.lowdragmc.lowdraglib2.core.mixins.LDLib2MixinPlugin",
   "client": [
     "BlockEntityRendererDispatcherMixin",
@@ -18,10 +18,9 @@
     "SimpleTextureMixin",
     "SpriteSourceListMixin",
     "WorldRendererMixin",
-    "accessor.BufferBuilderAccessor",
+    "accessor.BufferBuilderMixin",
     "accessor.GuiGraphicsAccessor",
-    "accessor.MeshDataAccessor",
-    "accessor.MinecraftAccessor",
+    "accessor.RenderedBufferMixin",
     "accessor.ModelBakeryAccessor",
     "accessor.MouseHandlerAccessor",
     "accessor.ObjModelAccessor",
@@ -37,7 +36,9 @@
     "ui.GuiGraphicsMixin",
     "ui.KeyboardHandlerMixin",
     "ui.MouseHandlerMixin",
-    "ui.ScreenMixin"
+    "ui.ScreenMixin",
+    "MinecraftMixin",
+    "BlockEntityRenderBoundsMixin"
   ],
   "mixins": [
     "BlockEntityMixin",
@@ -53,9 +54,11 @@
     "ui.AbstractContainerMenuMixin",
     "ui.InventoryMenuMixin",
     "ui.MenuTypeMixin",
-    "ui.ServerPlayerMixin"
+    "ui.ServerPlayerMixin",
+    "ui.NetworkHooksMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "refmap": "ldlib2.refmap.json"
 }

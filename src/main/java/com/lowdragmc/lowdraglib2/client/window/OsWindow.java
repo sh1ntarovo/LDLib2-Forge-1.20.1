@@ -6,8 +6,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import lombok.Getter;
 import net.minecraft.client.Minecraft;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.Callbacks;
 import org.lwjgl.glfw.GLFW;
@@ -82,10 +82,6 @@ public final class OsWindow {
     @Nullable
     public static OsWindow create(String title, int width, int height, boolean decorated) {
         RenderSystem.assertOnRenderThread();
-        if (GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_NULL) {
-            LDLib2.LOGGER.warn("[os-window] GLFW has no windowing platform, cannot open '{}'", title);
-            return null;
-        }
         var shareWith = Minecraft.getInstance().getWindow().getWindow();
 
         // Minecraft installs an error callback that logs loudly and, off the render thread, throws.
@@ -305,7 +301,8 @@ public final class OsWindow {
      * silently does nothing.
      */
     public static boolean supportsAlwaysOnTop() {
-        return GLFW.glfwGetPlatform() != GLFW.GLFW_PLATFORM_WAYLAND;
+        String version = GLFW.glfwGetVersionString();
+        return version == null || !version.toLowerCase(java.util.Locale.ROOT).contains("wayland");
     }
 
     /**

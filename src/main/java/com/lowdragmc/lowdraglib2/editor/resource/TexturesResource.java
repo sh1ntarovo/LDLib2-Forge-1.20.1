@@ -67,12 +67,12 @@ public class TexturesResource extends Resource<IGuiTexture> {
 
     @Override
     public Tag serializeResource(IGuiTexture value, HolderLookup.Provider provider) {
-        return IGuiTexture.CODEC.encodeStart(provider.createSerializationContext(NbtOps.INSTANCE), value).result().orElse(null);
+        return IGuiTexture.CODEC.encodeStart(net.minecraft.resources.RegistryOps.create(NbtOps.INSTANCE, provider), value).result().orElse(null);
     }
 
     @Override
     public IGuiTexture deserializeResource(Tag nbt, HolderLookup.Provider provider) {
-        return IGuiTexture.CODEC.parse(provider.createSerializationContext(NbtOps.INSTANCE), nbt).result().orElse(IGuiTexture.MISSING_TEXTURE);
+        return IGuiTexture.CODEC.parse(net.minecraft.resources.RegistryOps.create(NbtOps.INSTANCE, provider), nbt).result().orElse(IGuiTexture.MISSING_TEXTURE);
     }
 
     @Override

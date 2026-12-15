@@ -12,7 +12,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import com.lowdragmc.lowdraglib2.networking.compat.RecipeHolder;
 import org.joml.Vector2f;
 import org.joml.Vector2i;
 import org.joml.Vector3i;
@@ -43,15 +43,15 @@ public final class LDLibExtraCodecs {
 
     public final static Codec<UUID> UUID = Codec.STRING.xmap(java.util.UUID::fromString, java.util.UUID::toString);
 
-    public final static Codec<Tag> TAG = ExtraCodecs.converter(NbtOps.INSTANCE);
+    public final static Codec<Tag> TAG = Codec.PASSTHROUGH.xmap(dynamic -> dynamic.convert(NbtOps.INSTANCE).getValue(), tag -> new Dynamic<>(NbtOps.INSTANCE, tag));
 
     public final static Codec<RecipeHolder> RECIPE_HOLDER_ID = ResourceLocation.CODEC.flatXmap(id -> {
         if (Platform.getMinecraftServer() != null) {
-            return Platform.getMinecraftServer().getRecipeManager().byKey(id).map(DataResult::success).orElseGet(() -> DataResult.error(() -> "Unknown recipe: " + id));
+            return Platform.getMinecraftServer().getRecipeManager().byKey(id).map(recipe -> DataResult.success(new RecipeHolder(id, recipe))).orElseGet(() -> DataResult.error(() -> "Unknown recipe: " + id));
         } else if (Platform.isClient()){
             var level = Minecraft.getInstance().level;
             if (level == null) return DataResult.error(() -> "No recipe manager available");
-            return level.getRecipeManager().byKey(id).map(DataResult::success).orElseGet(() -> DataResult.error(() -> "Unknown recipe: " + id));
+            return level.getRecipeManager().byKey(id).map(recipe -> DataResult.success(new RecipeHolder(id, recipe))).orElseGet(() -> DataResult.error(() -> "Unknown recipe: " + id));
         }
         return DataResult.error(() -> "No recipe manager available");
     }, recipeHolder -> DataResult.success(recipeHolder.id()));
@@ -71,25 +71,19 @@ public final class LDLibExtraCodecs {
     };
 
     public final static Codec<Number> NUMBER = TAG.xmap(
-            tag -> switch (tag) {
-                case IntTag intTag -> intTag.getAsInt();
-                case LongTag longTag -> longTag.getAsLong();
-                case ByteTag byteTag -> byteTag.getAsByte();
-                case ShortTag shortTag -> shortTag.getAsShort();
-                case FloatTag floatTag -> floatTag.getAsFloat();
-                case DoubleTag doubleTag -> doubleTag.getAsDouble();
-                case null -> null;
-                default -> throw new IllegalArgumentException("Invalid tag type: " + tag.getClass().getName());
+            tag -> {
+                if (tag == null) return null;
+                if (tag instanceof NumericTag numeric) return numeric.getAsNumber();
+                throw new IllegalArgumentException("Invalid numeric tag: " + tag.getClass().getName());
             },
-            number -> switch (number) {
-                case Integer value -> IntTag.valueOf(value);
-                case Long value -> LongTag.valueOf(value);
-                case Byte value -> ByteTag.valueOf(value);
-                case Short value -> ShortTag.valueOf(value);
-                case Float value -> FloatTag.valueOf(value);
-                case Double value -> DoubleTag.valueOf(value);
-                case null -> null;
-                default -> DoubleTag.valueOf(number.doubleValue());
+            number -> {
+                if (number == null) return null;
+                if (number instanceof Integer value) return IntTag.valueOf(value);
+                if (number instanceof Long value) return LongTag.valueOf(value);
+                if (number instanceof Byte value) return ByteTag.valueOf(value);
+                if (number instanceof Short value) return ShortTag.valueOf(value);
+                if (number instanceof Float value) return FloatTag.valueOf(value);
+                return DoubleTag.valueOf(number.doubleValue());
             }
     );
 
@@ -114,34 +108,7 @@ public final class LDLibExtraCodecs {
                     vec2i -> List.of(vec2i.x, vec2i.y)
             );
 
-    public static final Codec<ItemStack> ITEM_STACK = new Codec<>() {
-        @Override
-        public <T> DataResult<Pair<ItemStack, T>> decode(DynamicOps<T> ops, T input) {
-            var result = ItemStack.OPTIONAL_CODEC.decode(ops, input);
-            if (result.isSuccess()) return result;
-
-            var realOp = Platform.getClientRegistryAccess().createSerializationContext(ops);
-            result = ItemStack.OPTIONAL_CODEC.decode(realOp, input);
-            if (result.isSuccess()) return result;
-
-            realOp = Platform.getServerRegistryAccess().createSerializationContext(ops);
-            return ItemStack.OPTIONAL_CODEC.decode(realOp, input);
-        }
-
-        @Override
-        public <T> DataResult<T> encode(ItemStack input, DynamicOps<T> ops, T prefix) {
-            var result = ItemStack.OPTIONAL_CODEC.encode(input, ops, prefix);
-            if (result.isSuccess()) return result;
-
-            var realOp = Platform.getClientRegistryAccess().createSerializationContext(ops);
-            result = ItemStack.OPTIONAL_CODEC.encode(input, realOp, prefix);
-            if (result.isSuccess()) return result;
-            
-            realOp = Platform.getServerRegistryAccess().createSerializationContext(ops);
-            return ItemStack.OPTIONAL_CODEC.encode(input, realOp, prefix);
-        }
-    };
-
+    public static final Codec<ItemStack> ITEM_STACK = com.lowdragmc.lowdraglib2.networking.compat.MinecraftCodecs.ITEM_STACK;
 
     /**
      * This codec use an empty encoder and a decoder that always return an error
@@ -193,12 +160,12 @@ public final class LDLibExtraCodecs {
         }
         if (outdated.length == 1) {
             return Codec.either(latest, outdated[0]).xmap(
-                    Either::unwrap,
+                    either -> either.map(value -> value, value -> value),
                     Either::left
             );
         }
         return Codec.either(latest, compat(outdated[0], Arrays.copyOfRange(outdated, 1, outdated.length))).xmap(
-                Either::unwrap,
+                either -> either.map(value -> value, value -> value),
                 Either::left
         );
     }
@@ -225,4 +192,8 @@ public final class LDLibExtraCodecs {
                 Enum::name
         );
     }
+    public static <T,U> Codec<T> withAlternative(Codec<T> primary, Codec<U> fallback, java.util.function.Function<U,T> converter) {
+        return Codec.either(primary, fallback).xmap(e -> e.map(v -> v, converter), Either::left);
+    }
+
 }

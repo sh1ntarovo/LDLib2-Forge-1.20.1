@@ -4,12 +4,14 @@ import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.BindableUIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ItemSlot;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.compose.demo.TestComposeGallery;
 import com.lowdragmc.lowdraglib2.registry.RegistrationEnvironment;
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegisterClient;
 import com.lowdragmc.lowdraglib2.uitest.ScenarioBuilder;
 import com.lowdragmc.lowdraglib2.uitest.ScenarioOptions;
 import com.lowdragmc.lowdraglib2.uitest.TestContext;
+import com.lowdragmc.lowdraglib2.uitest.ElementBounds;
 import com.lowdragmc.lowdraglib2.uitest.UIScenario;
 
 import net.minecraft.world.item.Item;
@@ -80,11 +82,26 @@ public class ComposeGalleryScenario implements UIScenario {
                                 && "toggle".equals(element(ctx, ".g-toggle").getElementName())
                                 && "fluid-slot".equals(element(ctx, ".g-fluidslot").getElementName())
                                 && "inventory-slots".equals(element(ctx, ".g-inventory").getElementName()))
+                .check("the gallery viewport fits inside the screen", ctx -> {
+                    var box = bounds(ctx, ".gallery-root");
+                    var window = ctx.mc().getWindow();
+                    return box.x() >= 0 && box.y() >= 0
+                            && box.right() <= window.getGuiScaledWidth()
+                            && box.bottom() <= window.getGuiScaledHeight();
+                })
                 .screenshotElement("gallery", ".gallery-root")
+                .step("the gallery scroll bar accepts the mouse wheel", ctx -> {
+                    var scrollBar = ElementBounds.of(gallery(ctx).verticalScroller);
+                    ctx.input().scroll(scrollBar.centerX(), scrollBar.centerY(), -2);
+                })
+                .frames(3)
+                .check("the long catalogue scrolls", ctx -> gallery(ctx).verticalScroller.getValue() > 0)
 
                 // Array-valued widgets: the guard has to compare contents, not identity.
                 .check("the text area shows the lines it was given", ctx ->
                         lines(ctx, ".g-textarea").equals(List.of("one", "two")))
+                .step("reveal the text controls", ctx -> reveal(ctx, ".g-add-line"))
+                .frames(3)
                 .click(".g-add-line")
                 .frames(3)
                 .check("and follows the state when a line is added", ctx ->
@@ -94,17 +111,23 @@ public class ComposeGalleryScenario implements UIScenario {
 
                 // Numeric widgets.
                 .check("the slider starts where state put it", ctx -> value(ctx, ".g-slider", 0f) == 0.25f)
+                .step("reveal the numeric controls", ctx -> reveal(ctx, ".g-set-slider"))
+                .frames(3)
                 .click(".g-set-slider")
                 .frames(3)
                 .check("and follows state", ctx -> value(ctx, ".g-slider", 0f) == 0.75f)
 
                 .check("the selector starts on beta", ctx -> "beta".equals(rawValue(ctx, ".g-selector")))
+                .step("reveal the selector controls", ctx -> reveal(ctx, ".g-set-selector"))
+                .frames(3)
                 .click(".g-set-selector")
                 .frames(3)
                 .check("and follows state to gamma", ctx -> "gamma".equals(rawValue(ctx, ".g-selector")))
 
                 .check("the colour selector starts blue", ctx ->
                         Integer.valueOf(0xFF3366CC).equals(rawValue(ctx, ".g-colour")))
+                .step("reveal the colour controls", ctx -> reveal(ctx, ".g-set-colour"))
+                .frames(3)
                 .click(".g-set-colour")
                 .frames(3)
                 .check("and follows state to red", ctx ->
@@ -113,10 +136,13 @@ public class ComposeGalleryScenario implements UIScenario {
                 // Item slot: item and count both land.
                 .check("the item slot holds the stack it was given", ctx ->
                         stack(ctx).is(Items.APPLE) && stack(ctx).getCount() == 3)
+                .step("reveal the item controls", ctx -> reveal(ctx, ".g-set-item"))
+                .frames(3)
                 .click(".g-set-item")
                 .frames(3)
                 .check("and follows state to a different stack", ctx ->
                         stack(ctx).is(Items.DIAMOND) && stack(ctx).getCount() == 7)
+                .screenshotElement("gallery_scrolled", ".gallery-root")
 
                 // Column siblings must not overlap: a widget whose layout box collapses to zero still
                 // draws, so the overlap is a sizing bug, not a styling quirk.
@@ -136,6 +162,29 @@ public class ComposeGalleryScenario implements UIScenario {
                 })
 
                 .closeScreen();
+    }
+
+    private static ScrollerView gallery(TestContext ctx) {
+        return ctx.query().select(".gallery-root").one().as(ScrollerView.class);
+    }
+
+    /** Scroll nested controls into view before the ordinary hit-tested input steps click them. */
+    private static void reveal(TestContext ctx, String selector) {
+        var view = gallery(ctx);
+        var target = element(ctx, selector);
+        var port = view.viewPort;
+        float rangeX = view.getContainerWidth() - port.getContentWidth();
+        float rangeY = view.getContainerHeight() - port.getContentHeight();
+        if (rangeX > 0) {
+            float delta = target.getPositionX() + target.getSizeWidth() / 2
+                    - port.getContentX() - port.getContentWidth() / 2;
+            view.horizontalScroller.setNormalizedValue(view.horizontalScroller.getNormalizedValue() + delta / rangeX);
+        }
+        if (rangeY > 0) {
+            float delta = target.getPositionY() + target.getSizeHeight() / 2
+                    - port.getContentY() - port.getContentHeight() / 2;
+            view.verticalScroller.setNormalizedValue(view.verticalScroller.getNormalizedValue() + delta / rangeY);
+        }
     }
 
     /**

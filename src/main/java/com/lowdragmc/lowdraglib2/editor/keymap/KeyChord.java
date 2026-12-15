@@ -34,6 +34,29 @@ public record KeyChord(int keyCode, int modifiers) {
                     .orElseGet(() -> DataResult.error(() -> "Not a key chord: " + text)),
             KeyChord::serialize);
 
+    /** DFU 6's optionalFieldOf swallows invalid values; absence alone means unbound. */
+    public static com.mojang.serialization.MapCodec<KeyChord> optionalField(String name) {
+        return new com.mojang.serialization.MapCodec<>() {
+            @Override
+            public <T> DataResult<KeyChord> decode(com.mojang.serialization.DynamicOps<T> ops,
+                                                   com.mojang.serialization.MapLike<T> input) {
+                T value = input.get(name);
+                return value == null ? DataResult.success(UNBOUND) : CODEC.parse(ops, value);
+            }
+
+            @Override
+            public <T> com.mojang.serialization.RecordBuilder<T> encode(KeyChord input,
+                    com.mojang.serialization.DynamicOps<T> ops, com.mojang.serialization.RecordBuilder<T> prefix) {
+                return input.isBound() ? prefix.add(name, CODEC.encodeStart(ops, input)) : prefix;
+            }
+
+            @Override
+            public <T> java.util.stream.Stream<T> keys(com.mojang.serialization.DynamicOps<T> ops) {
+                return java.util.stream.Stream.of(ops.createString(name));
+            }
+        };
+    }
+
     /**
      * Drops modifiers that take no part in a chord, and refuses a chord whose key is itself a modifier:
      * holding Shift is not a shortcut, and a keymap that accepted one would fire it while the user was

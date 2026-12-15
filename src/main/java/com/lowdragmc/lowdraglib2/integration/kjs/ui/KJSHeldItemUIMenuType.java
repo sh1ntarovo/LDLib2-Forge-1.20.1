@@ -3,7 +3,7 @@ package com.lowdragmc.lowdraglib2.integration.kjs.ui;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
 import dev.latvian.mods.kubejs.script.ScriptType;
 import net.minecraft.MethodsReturnNonnullByDefault;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,13 +19,15 @@ public class KJSHeldItemUIMenuType {
         var heldItem = player.getItemInHand(hand);
         var event = new ItemUIEventJS(player, hand, heldItem, id);
         UIEvents.ITEM.post(ScriptType.SERVER, id, event);
-        return player.openMenu(event).isPresent();
+        if (event.modularUI == null) return false;
+        net.minecraftforge.network.NetworkHooks.openScreen(player, event, buffer -> event.writeClientSideData(null, buffer));
+        return player.containerMenu instanceof ModularUIContainerMenu;
     }
 
-    public static ModularUIContainerMenu create(int windowId, Inventory inv, RegistryFriendlyByteBuf data) {
+    public static ModularUIContainerMenu create(int windowId, Inventory inv, net.minecraft.network.FriendlyByteBuf data) {
         var player = inv.player;
         var hand = data.readEnum(InteractionHand.class);
-        var itemstack = ItemStack.OPTIONAL_STREAM_CODEC.decode(data);
+        var itemstack = data.readItem();
         var id = data.readUtf();
         var event = new ItemUIEventJS(player, hand, itemstack, id);
         UIEvents.ITEM.post(ScriptType.CLIENT, id, event);
@@ -54,9 +56,9 @@ public class KJSHeldItemUIMenuType {
         }
 
         @Override
-        public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        public void writeClientSideData(AbstractContainerMenu menu, net.minecraft.network.FriendlyByteBuf buffer) {
             buffer.writeEnum(hand);
-            ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, itemStack);
+            buffer.writeItem(itemStack);
             super.writeClientSideData(menu, buffer);
         }
     }

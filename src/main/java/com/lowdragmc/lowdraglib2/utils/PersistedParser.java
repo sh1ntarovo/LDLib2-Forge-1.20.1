@@ -16,12 +16,12 @@ import io.netty.buffer.ByteBuf;
 import lombok.experimental.UtilityClass;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import net.minecraft.resources.RegistryOps;
-import net.neoforged.neoforge.common.CommonHooks;
-import net.neoforged.neoforge.common.util.INBTSerializable;
-import net.neoforged.neoforge.network.connection.ConnectionType;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryLookupCompat;
+import com.lowdragmc.lowdraglib2.utils.INBTSerializable;
+
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -90,7 +90,19 @@ public final class PersistedParser {
      * @return A {@link MapCodec} for the specified type.
      */
     public static <T> MapCodec<T> createMapCodec(Supplier<T> creator) {
-        return MapCodec.assumeMapUnsafe(createCodec(creator));
+        var codec = createCodec(creator);
+        return new MapCodec<T>() {
+            @Override public <O> DataResult<T> decode(DynamicOps<O> ops, MapLike<O> input) {
+                return codec.parse(ops, ops.createMap(input.entries()));
+            }
+            @Override public <O> RecordBuilder<O> encode(T input, DynamicOps<O> ops, RecordBuilder<O> prefix) {
+                var encoded = codec.encodeStart(ops, input).flatMap(ops::getMap);
+                prefix.withErrorsFrom(encoded);
+                encoded.result().ifPresent(map -> map.entries().forEach(entry -> prefix.add(entry.getFirst(),entry.getSecond())));
+                return prefix;
+            }
+            @Override public <O> java.util.stream.Stream<O> keys(DynamicOps<O> ops) {return java.util.stream.Stream.empty();}
+        };
     }
 
     /**
@@ -104,7 +116,7 @@ public final class PersistedParser {
                 T instance = creator.get();
                 HolderLookup.Provider provider = Platform.getFrozenRegistry();
                 if (ops instanceof RegistryOps<T1> registryOps) {
-                    provider = CommonHooks.extractLookupProvider(registryOps);
+                    provider = RegistryLookupCompat.extractLookupProvider(registryOps);
                 }
                 if (instance instanceof IPersistedSerializable persistedSerializable) {
                     CompoundTag tag;
@@ -124,7 +136,7 @@ public final class PersistedParser {
             public <T1> DataResult<T1> encode(T input, DynamicOps<T1> ops, T1 prefix) {
                 HolderLookup.Provider provider = Platform.getFrozenRegistry();
                 if (ops instanceof RegistryOps<T1> registryOps) {
-                    provider = CommonHooks.extractLookupProvider(registryOps);
+                    provider = RegistryLookupCompat.extractLookupProvider(registryOps);
                 }
                 if (input instanceof IPersistedSerializable persistedSerializable) {
                     try {
@@ -178,14 +190,14 @@ public final class PersistedParser {
      * This method is used to serial the specific type data to the object fields with {@link Persisted} or {@link Configurable} annotation.
      */
     public static CompoundTag serializeNBT(Object object, HolderLookup.Provider provider) {
-        return (CompoundTag) serialize(provider.createSerializationContext(NbtOps.INSTANCE), object, provider).result().orElse(new CompoundTag());
+        return (CompoundTag) serialize(net.minecraft.resources.RegistryOps.create(NbtOps.INSTANCE, provider), object, provider).result().orElse(new CompoundTag());
     }
 
     /**
      * This method is used to deserialize the NBT data to the object fields with {@link Persisted} or {@link Configurable} annotation.
      */
     public static void deserializeNBT(CompoundTag tag, Object object, HolderLookup.Provider provider) {
-        deserialize(provider.createSerializationContext(NbtOps.INSTANCE), tag, object, provider);
+        deserialize(net.minecraft.resources.RegistryOps.create(NbtOps.INSTANCE, provider), tag, object, provider);
     }
 
     /**
@@ -206,7 +218,7 @@ public final class PersistedParser {
         var provider = buf instanceof RegistryFriendlyByteBuf registryBuf ?
                 registryBuf.registryAccess() : Platform.getFrozenRegistry();
         var registryBuf = buf instanceof RegistryFriendlyByteBuf rb ?
-                rb : new RegistryFriendlyByteBuf(buf, provider, ConnectionType.NEOFORGE);
+                rb : new RegistryFriendlyByteBuf(buf, provider);
         writeStreamBuffInternal(true, registryBuf, object.getClass(), object, provider);
     }
 
@@ -214,7 +226,7 @@ public final class PersistedParser {
      * This method is used to deserialize the specific type data to the object fields with {@link Persisted} or {@link Configurable} annotation.
      */
     public static <T> void deserialize(DynamicOps<T> op, T data, Object object, HolderLookup.Provider provider) {
-        op.getMap(data).ifSuccess(map -> deserializeInternal(true, map, op, new HashMap<>(), object.getClass(), object, provider));
+        op.getMap(data).result().ifPresent(map -> deserializeInternal(true, map, op, new HashMap<>(), object.getClass(), object, provider));
     }
 
     /**
@@ -228,7 +240,7 @@ public final class PersistedParser {
         var provider = buf instanceof RegistryFriendlyByteBuf registryBuf ?
                 registryBuf.registryAccess() : Platform.getFrozenRegistry();
         var registryBuf = buf instanceof RegistryFriendlyByteBuf rb ?
-                rb : new RegistryFriendlyByteBuf(buf, provider, ConnectionType.NEOFORGE);
+                rb : new RegistryFriendlyByteBuf(buf, provider);
         readStreamBuffInternal(true, registryBuf, new HashMap<>(), object.getClass(), object, provider);
     }
 
@@ -300,14 +312,14 @@ public final class PersistedParser {
                     field.setAccessible(true);
                     var value = field.get(object);
                     if (value != null) {
-                        if (value instanceof INBTSerializable<?> serializable) {
+                        if (value instanceof net.minecraftforge.common.util.INBTSerializable<?> serializable) {
                             var subData = (op == NbtOps.INSTANCE || op instanceof DelegatingOpsAccessor<?> accessor && accessor.getDelegate() == NbtOps.INSTANCE) ?
-                                    (T) serializable.serializeNBT(provider) : 
-                                    NbtOps.INSTANCE.convertTo(op, serializable.serializeNBT(provider));
+                                    (T) serializeNative(serializable, provider) : 
+                                    NbtOps.INSTANCE.convertTo(op, serializeNative(serializable, provider));
                             if (subFlatten) {
                                 var mapResult = op.getMap(subData);
-                                if (mapResult.isSuccess()) {
-                                    mapResult.getOrThrow().entries().forEachOrdered(entry ->
+                                if (mapResult.result().isPresent()) {
+                                    mapResult.getOrThrow(false, message -> { throw new IllegalArgumentException(message); }).entries().forEachOrdered(entry ->
                                             recordBuilder.add(entry.getFirst(), entry.getSecond())
                                     );
                                 } else {
@@ -320,7 +332,7 @@ public final class PersistedParser {
                             var builder = subFlatten ? recordBuilder : op.mapBuilder();
                             serializeInternal(true, builder, op, new HashMap<>(), ReflectionUtils.getRawType(field.getGenericType()), value, provider);
                             if (!subFlatten) {
-                                data = builder.build(op.empty()).getOrThrow();
+                                data = builder.build(op.empty()).getOrThrow(false, message -> { throw new IllegalArgumentException(message); });
                             }
                         }
                     }
@@ -401,22 +413,22 @@ public final class PersistedParser {
                     var value = field.get(object);
                     if (value != null) {
                         if (data != null) {
-                            if (value instanceof INBTSerializable serializable) {
+                            if (value instanceof net.minecraftforge.common.util.INBTSerializable serializable) {
                                 if (op == NbtOps.INSTANCE || op instanceof DelegatingOpsAccessor<?> accessor && accessor.getDelegate() == NbtOps.INSTANCE) {
-                                    serializable.deserializeNBT(provider, (Tag) data);
+                                    deserializeNative(serializable, provider, (Tag) data);
                                 } else {
-                                    serializable.deserializeNBT(provider, op.convertTo(NbtOps.INSTANCE, data));
+                                    deserializeNative(serializable, provider, op.convertTo(NbtOps.INSTANCE, data));
                                 }
                             } else {
-                                op.getMap(data).ifSuccess(mapData -> deserializeInternal(true, mapData, op,
+                                op.getMap(data).result().ifPresent(mapData -> deserializeInternal(true, mapData, op,
                                         new HashMap<>(), ReflectionUtils.getRawType(field.getGenericType()), value, provider));
                             }
                         } else if (subFlatten) {
-                            if (value instanceof INBTSerializable serializable) {
+                            if (value instanceof net.minecraftforge.common.util.INBTSerializable serializable) {
                                 if (op == NbtOps.INSTANCE || op instanceof DelegatingOpsAccessor<?> accessor && accessor.getDelegate() == NbtOps.INSTANCE) {
-                                    serializable.deserializeNBT(provider, (Tag) op.createMap(map.entries()));
+                                    deserializeNative(serializable, provider, (Tag) op.createMap(map.entries()));
                                 } else {
-                                    serializable.deserializeNBT(provider, op.convertTo(NbtOps.INSTANCE, op.createMap(map.entries())));
+                                    deserializeNative(serializable, provider, op.convertTo(NbtOps.INSTANCE, op.createMap(map.entries())));
                                 }
                             } else {
                                 deserializeInternal(true, map, op,
@@ -486,8 +498,8 @@ public final class PersistedParser {
                     var value = field.get(object);
                     if (value != null) {
                         buf.writeBoolean(true);
-                        if (value instanceof INBTSerializable<?> serializable) {
-                            var tag = serializable.serializeNBT(provider);
+                        if (value instanceof net.minecraftforge.common.util.INBTSerializable<?> serializable) {
+                            var tag = serializeNative(serializable, provider);
                             buf.writeNbt(tag);
                         } else {
                             writeStreamBuffInternal(true, buf, ReflectionUtils.getRawType(field.getGenericType()), value, provider);
@@ -555,8 +567,8 @@ public final class PersistedParser {
                     field.setAccessible(true);
                     var value = field.get(object);
                     if (buf.readBoolean() && value != null) {
-                        if (value instanceof INBTSerializable serializable) {
-                            serializable.deserializeNBT(provider, buf.readNbt(NbtAccounter.unlimitedHeap()));
+                        if (value instanceof net.minecraftforge.common.util.INBTSerializable serializable) {
+                            deserializeNative(serializable, provider, buf.readAnyNbt(NbtAccounter.UNLIMITED));
                         } else {
                             readStreamBuffInternal(true, buf, new HashMap<>(), ReflectionUtils.getRawType(field.getGenericType()), value, provider);
                         }
@@ -579,12 +591,22 @@ public final class PersistedParser {
 
         if (root && object instanceof IPersistedSerializable serializable) {
             if (buf.readBoolean()) {
-                var tag = buf.readNbt(NbtAccounter.unlimitedHeap());
+                var tag = buf.readAnyNbt(NbtAccounter.UNLIMITED);
                 if (tag == null) return;
                 serializable.deserializeAdditionalNBT(tag, provider);
             }
             serializable.afterDeserialize();
         }
+    }
+
+    private static Tag serializeNative(net.minecraftforge.common.util.INBTSerializable<?> value, HolderLookup.Provider provider) {
+        return value instanceof INBTSerializable<?> aware ? aware.serializeNBT(provider) : value.serializeNBT();
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void deserializeNative(net.minecraftforge.common.util.INBTSerializable value, HolderLookup.Provider provider, Tag tag) {
+        if (value instanceof INBTSerializable aware) aware.deserializeNBT(provider, tag);
+        else value.deserializeNBT(tag);
     }
 
 }

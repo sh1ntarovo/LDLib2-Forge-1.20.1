@@ -52,11 +52,14 @@ public class LDShaderInstance extends ShaderInstance implements ILDShaderInstanc
         for (var define : defines) {
             LDProgramDefineManager.addProgramDefine(define);
         }
-        var resourcelocation = ResourceLocation.fromNamespaceAndPath(location.getNamespace(), "shaders/core/" + location.getPath() + ".json");
-        if (resourceProvider.getResource(resourcelocation).isEmpty()) return null;
-        var shaderWithDefines = new LDShaderInstance(resourceProvider, location, format, defines);
-        LDProgramDefineManager.clearProgramDefines();
-        return shaderWithDefines;
+        try {
+            var resourcelocation = new ResourceLocation(location.getNamespace(), "shaders/core/" + location.getPath() + ".json");
+            if (resourceProvider.getResource(resourcelocation).isEmpty()) return null;
+            return new LDShaderInstance(resourceProvider, location, format, defines);
+        } finally {
+            // Missing or invalid resources must not leak these defines into the next shader.
+            LDProgramDefineManager.clearProgramDefines();
+        }
     }
 
     private LDShaderInstance(ResourceProvider resourceProvider, ResourceLocation shaderLocation, VertexFormat vertexFormat, Set<String> defines) throws IOException {

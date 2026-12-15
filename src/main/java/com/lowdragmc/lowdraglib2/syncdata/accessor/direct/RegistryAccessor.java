@@ -11,9 +11,9 @@ import com.mojang.serialization.DynamicOps;
 import lombok.Getter;
 import net.minecraft.core.DefaultedRegistry;
 import net.minecraft.core.Registry;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.ByteBufCodecs;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import org.jetbrains.annotations.NotNull;
 
 @Getter
@@ -41,7 +41,7 @@ public final class RegistryAccessor<TYPE> implements IDirectAccessor<TYPE> {
 
     @Override
     public <T> T readDirectVar(DynamicOps<T> op, IVar<TYPE> var) {
-        return codec.encodeStart(op, var.value()).getOrThrow();
+        return codec.encodeStart(op, var.value()).getOrThrow(false, message -> { throw new IllegalArgumentException(message); });
     }
 
     @Override

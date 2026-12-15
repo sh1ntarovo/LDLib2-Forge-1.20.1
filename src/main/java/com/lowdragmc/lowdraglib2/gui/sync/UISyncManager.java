@@ -9,10 +9,9 @@ import com.lowdragmc.lowdraglib2.networking.both.PacketUIRPCEventReturn;
 import com.lowdragmc.lowdraglib2.utils.ByteBufUtil;
 import com.lowdragmc.lowdraglib2.utils.IdentityMap;
 import lombok.Getter;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import org.apache.commons.lang3.function.Consumers;
+import com.lowdragmc.lowdraglib2.networking.compat.PacketDistributor;
 
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -143,7 +142,7 @@ public class UISyncManager {
     }
 
     public void sendEvent(RPCEvent event, Object... args) {
-        sendEvent(event, Consumers.nop(), args);
+        sendEvent(event, (_ignoredConsumer -> {}), args);
     }
 
     public <T> void sendEvent(RPCEvent event, Consumer<T> responseCallback, Object... args) {

@@ -6,7 +6,7 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.gradle.userdev'
+    id 'net.neoforged.moddev.legacyforge'
     id 'org.jetbrains.kotlin.jvm'
     // Must match the kotlin.jvm version the root project pins.
     id 'org.jetbrains.kotlin.plugin.compose' version '2.1.20'
@@ -17,7 +17,7 @@ group = maven_group
 
 // This module joins the core's runs (see "Dev runs") instead of getting NeoGradle's default ones, which
 // would launch it without the core. Must be set before the NeoForge dependency is declared.
-subsystems.conventions.runs.shouldDefaultRunsBeCreated = false
+
 
 repositories {
     maven {
@@ -30,7 +30,7 @@ repositories {
     }
 }
 
-jarJar.enable()
+
 
 configurations {
     // As in the core: compile dependency, api dependency of the publication, and Jar-in-Jar'd below.
@@ -38,23 +38,37 @@ configurations {
     api.extendsFrom libraries
 }
 
+// KFF supplies Kotlin under its own module name. Use the local automatic-module AtomicFU
+// backport for both Compose's published JarJar and every root/Compose development classpath.
+def atomicfuBackport = "org.jetbrains.kotlinx:atomicfu-jvm:${atomicfu_version}"
+[rootProject, project].each { target ->
+    target.configurations.configureEach {
+        resolutionStrategy.force atomicfuBackport
+    }
+}
+
 base {
     archivesName = "ldlib2-compose-${minecraft_version}"
 }
 
 java {
-    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
     withSourcesJar()
 }
 
 kotlin {
-    jvmToolchain(21)
+    jvmToolchain(17)
 }
 
 sourceSets.main.kotlin { srcDir("src/main/java") }
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+sourceSets.test.runtimeClasspath += sourceSets.main.compileClasspath
 
 // Compile against the same Minecraft as the core; the core applies it at runtime.
-minecraft.accessTransformers.file rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+    accessTransformers = [rootProject.file('src/main/resources/META-INF/accesstransformer.cfg')]
+}
 
 /**
  * Jar-in-Jar a library at exactly {@code ver} while advertising {@code [ver,)}, so NeoForge can still
@@ -72,21 +86,36 @@ void embed(String group, String name, String ver) {
 dependencies {
     // compileOnly: NeoGradle makes a separate Minecraft jar per project, and having this one on the dev
     // run's class path next to the core's makes FML refuse to start ("Found multiple copies").
-    compileOnly "net.neoforged:neoforge:${neo_version}"
+
     // api: the composables take and return LDLib2 types.
     api rootProject
+    compileOnlyApi "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.kotlin_stdlib_version}"
+    compileOnlyApi "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:${kotlinx_coroutines_version}"
+    testImplementation "org.jetbrains.kotlin:kotlin-stdlib:${rootProject.kotlin_stdlib_version}"
+    testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:${kotlinx_coroutines_version}"
 
     // The recomposition engine only; rendering is LDLib2's own element tree, so no compose.ui.
-    libraries("org.jetbrains.compose.runtime:runtime-desktop:${compose_runtime_version}")
-    libraries("org.jetbrains.compose.runtime:runtime-saveable-desktop:${compose_runtime_version}")
+    ['runtime-desktop', 'runtime-saveable-desktop'].each { artifact ->
+        libraries("org.jetbrains.compose.runtime:${artifact}:${compose_runtime_version}") {
+            // Exclude on these edges, not the configuration: compileOnlyApi still needs Kotlin.
+            exclude group: 'org.jetbrains.kotlin'
+            exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-coroutines-core'
+            exclude group: 'org.jetbrains.kotlinx', module: 'kotlinx-coroutines-core-jvm'
+        }
+    }
     // Each transitive needs its own entry. Re-check after a Compose bump with
     // `gradlew :module.compose:dependencies --configuration libraries`.
     embed('org.jetbrains.compose.runtime', 'runtime-desktop', compose_runtime_version)
     embed('org.jetbrains.compose.runtime', 'runtime-saveable-desktop', compose_runtime_version)
     embed('androidx.annotation', 'annotation-jvm', androidx_annotation_version)
     embed('androidx.collection', 'collection-jvm', androidx_collection_version)
-    embed('org.jetbrains.kotlinx', 'atomicfu-jvm', atomicfu_version)
-    embed('org.jetbrains.kotlinx', 'kotlinx-coroutines-core-jvm', kotlinx_coroutines_version)
+    // Official KFF 4.12.0 contains coroutines but no kotlinx.atomicfu classes.
+    jarJar('org.jetbrains.kotlinx:atomicfu-jvm') {
+        version {
+            require "[${atomicfu_version},0.23.3)"
+            prefer atomicfu_version
+        }
+    }
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.10.0'
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.10.0'
@@ -127,7 +156,7 @@ tasks.withType(ProcessResources).configureEach {
             "ldlib2_min_version": requiredCore,
     ]
     inputs.properties replaceProperties
-    filesMatching(['META-INF/neoforge.mods.toml']) {
+    filesMatching(['META-INF/mods.toml']) {
         expand replaceProperties
     }
 }
@@ -139,15 +168,27 @@ tasks.withType(ProcessResources).configureEach {
 //
 // Captured outside the closure: in there `project` is the Run's project, i.e. the root.
 def composeSources = sourceSets.main
-def composeLibraries = configurations.libraries
 // providers, not hasProperty(): the latter also matches an extension named `compose`.
 if (providers.gradleProperty('compose').map { it != 'false' }.getOrElse(true)) {
-    rootProject.runs.configureEach {
-        modSource composeSources
-        dependencies {
-            runtime composeLibraries
-        }
+    rootProject.legacyForge.mods { ldlib2_compose { sourceSet composeSources } }
+
+    // additionalRuntimeClasspath puts ordinary libraries in MC-BOOTSTRAP, which cannot read
+    // KFF's plugin-layer Kotlin runtime. Discover the exact production JarJar libraries through
+    // a development-only carrier instead; Forge's game layer can read that plugin layer.
+    def composeJarJar = tasks.named('jarJar', net.neoforged.moddevgradle.tasks.JarJar)
+    def composeDevLibraries = tasks.register('composeDevLibraries', Jar) {
+        archiveFileName = 'ldlib2-compose-dev-libraries.jar'
+        destinationDirectory = layout.buildDirectory.dir('dev-libraries')
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+        from(composeJarJar.flatMap { it.outputDirectory })
+        manifest.attributes(
+                'FMLModType': 'GAMELIBRARY',
+                'Automatic-Module-Name': 'com.lowdragmc.ldlib2.compose.dev.libraries')
     }
+    // It contains no Minecraft bytecode to remap. MDG's modRuntimeOnly assumes module-coordinate
+    // dependencies when constructing constraints, so this local task artifact uses runtimeOnly.
+    rootProject.dependencies.add('runtimeOnly', files(composeDevLibraries))
 }
 
 // The publication depends on the core at this checkout's version; one older than ldlib2_min_version

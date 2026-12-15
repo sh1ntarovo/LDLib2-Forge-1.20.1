@@ -11,8 +11,8 @@ import lombok.experimental.Accessors;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
@@ -230,7 +230,7 @@ public abstract class LDLRegistry<K, V> implements Iterable<V> {
         @Override
         public V readBuf(RegistryFriendlyByteBuf buf) {
             if (buf.readBoolean()) {
-                return get(ResourceLocation.parse(buf.readUtf()));
+                return get(new ResourceLocation(buf.readUtf()));
             }
             return null;
         }
@@ -245,7 +245,7 @@ public abstract class LDLRegistry<K, V> implements Iterable<V> {
 
         @Override
         public V loadFromNBT(Tag tag) {
-            return get(ResourceLocation.parse(tag.getAsString()));
+            return get(new ResourceLocation(tag.getAsString()));
         }
 
         @Override

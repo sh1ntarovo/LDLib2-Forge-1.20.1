@@ -1,0 +1,21 @@
+{
+  "upstream": "https://repo.maven.apache.org/maven2/org/jetbrains/kotlinx/atomicfu-jvm/0.23.2/atomicfu-jvm-0.23.2.jar",
+  "sourceSHA256": "101ff43ff563fca167af5ade98c3b69bf569010eab745013b84d8955034d3b3c",
+  "artifact": "org.jetbrains.kotlinx:atomicfu-jvm:0.23.2.1",
+  "outputSHA256": "80b84a3adde4c0cf76fa2e5c6a2ea04e377d4f74646cae100840ea46a22192a4",
+  "automaticModuleName": "kotlinx.atomicfu",
+  "removed": [
+    "META-INF/versions/9/module-info.class"
+  ],
+  "unchangedClassCount": 25,
+  "licenses": {
+    "LICENSE.txt": {
+      "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "NOTICE.txt": {
+      "url": "https://raw.githubusercontent.com/Kotlin/kotlinx.atomicfu/0.23.2/LICENSE.txt",
+      "sha256": "f4def61b03500df363b99b1781d37b345d335129d33e28d7193de2e6bdb33e96"
+    }
+  }
+}

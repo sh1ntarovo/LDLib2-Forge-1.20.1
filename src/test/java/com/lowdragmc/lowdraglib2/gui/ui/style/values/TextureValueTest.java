@@ -12,6 +12,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class TextureValueTest {
 
+    @Test
+    void testComputeThemeColorFunction() {
+        var texture = new TextureValue("color(#c6a06a)").compute();
+        assertInstanceOf(ColorRectTexture.class, texture);
+        assertEquals(ColorUtils.parseColor("#c6a06a"), ((ColorRectTexture) texture).color);
+    }
+
     /**
      * Tests the case where the input is blank or "empty".
      * The expected result is the IGuiTexture.EMPTY constant.
@@ -53,7 +60,7 @@ class TextureValueTest {
         assertNotNull(result);
         assertInstanceOf(SpriteTexture.class, result);
         SpriteTexture sprite = (SpriteTexture) result;
-        assertEquals(ResourceLocation.parse("minecraft:some_sprite"), sprite.getImageLocation());
+        assertEquals(new ResourceLocation("minecraft:some_sprite"), sprite.getImageLocation());
     }
 
     /**
@@ -68,7 +75,7 @@ class TextureValueTest {
         assertNotNull(result);
         assertInstanceOf(SpriteTexture.class, result);
         SpriteTexture sprite = (SpriteTexture) result;
-        assertEquals(ResourceLocation.parse("minecraft:sprite_path"), sprite.getImageLocation());
+        assertEquals(new ResourceLocation("minecraft:sprite_path"), sprite.getImageLocation());
         assertEquals(0, sprite.spritePosition.getX());
         assertEquals(1, sprite.spritePosition.getY());
         assertEquals(2, sprite.spriteSize.getWidth());

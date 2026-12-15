@@ -2,6 +2,7 @@ package com.lowdragmc.lowdraglib2.uitest;
 
 import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.LDLib2Registries;
+import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacketDistributor;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPHubClient;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPMessages;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPRunConfig;
@@ -9,8 +10,8 @@ import com.lowdragmc.lowdraglib2.uitest.mp.MPScenario;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPScenarioBuilder;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPScenarioOptions;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPSegment;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -339,6 +340,12 @@ final class MPClientSession {
     // endregion
 
     // region lifecycle hooks
+
+    void onScenarioStarted(String name) {
+        // This follows any close-container packet on the SAME game connection. A hub
+        // message uses a different socket and cannot prove that cleanup reached the server.
+        RPCPacketDistributor.rpcToServer(MPServerBootstrap.SCENARIO_READY_RPC, name);
+    }
 
     /**
      * Called for every scenario end, normal or aborted. Whatever this client never announced —

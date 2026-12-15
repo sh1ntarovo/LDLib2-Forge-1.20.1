@@ -14,9 +14,9 @@ import java.lang.annotation.Target;
  *     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
  *         if (!level.isClientSide) {
  *             if (level.getBlockEntity(pos) instanceof IPersistManagedHolder persistManagedHolder) {
- *                 // you can use other DataComponents if you want.
- *                 Optional.ofNullable(stack.get(DataComponents.CUSTOM_DATA)).ifPresent(customData -> {
- *                     persistManagedHolder.loadManagedPersistentData(customData.copyTag());
+ *                 // The 1.20.1 item data is stored in its NBT tag.
+ *                 Optional.ofNullable(stack.getTag()).ifPresent(customData -> {
+ *                     persistManagedHolder.loadManagedPersistentData(customData.copy());
  *                 });
  *             }
  *         }
@@ -29,7 +29,7 @@ import java.lang.annotation.Target;
  *             var drop = new ItemStack(this);
  *             var tag = new CompoundTag();
  *             persistManagedHolder.saveManagedPersistentData(tag, true);
- *             drop.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+ *             drop.setTag(tag);
  *             // you can move this part to LootTable if you want.
  *             return List.of(drop);
  *         }
@@ -43,7 +43,7 @@ import java.lang.annotation.Target;
  *             var clone = new ItemStack(this);
  *             var tag = new CompoundTag();
  *             persistManagedHolder.saveManagedPersistentData(tag, true);
- *             clone.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+ *             clone.setTag(tag);
  *             return clone;
  *         }
  *         return super.getCloneItemStack(state, target, level, pos, player);

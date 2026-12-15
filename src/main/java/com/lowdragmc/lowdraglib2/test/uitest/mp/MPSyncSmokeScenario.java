@@ -90,6 +90,20 @@ public class MPSyncSmokeScenario implements MPScenario {
                     }
                 }))
         .allClients("everyone closes their screen", b -> b.closeScreen())
+        .server("open A's block UI through vanilla MenuProvider", sc -> {
+            var player = sc.player("A");
+            var state = player.level().getBlockState(POS);
+            player.openMenu(TestBlock.BLOCK.createUIHolder(player, POS, state));
+        })
+        .client("A", "vanilla open retains factory data and initial fields", b -> b
+                .awaitScreen(ModularUIContainerScreen.class)
+                .awaitModularUI()
+                .waitForText("#int_value_label", "43")
+                .click("#btn_inc")
+                .waitForText("#int_value_label", "44")
+                .closeScreen())
+        .serverWaitUntil("vanilla-opened UI sends events back to the same server menu",
+                sc -> sc.<Integer>getField(sc.blockEntity(POS, TestBlockEntity.class), "intValue") == 44)
         .teardownAllClients("ensure screens are closed", b -> b.closeScreen())
         .teardownServer("remove the test block", sc -> {
             var level = sc.server().overworld();

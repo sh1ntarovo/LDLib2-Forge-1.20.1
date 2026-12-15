@@ -51,7 +51,7 @@ public final class ItemStackKey {
         for (ItemStack stack : itemStack) {
             itemsHash += stack.getItem().hashCode();
             itemsHash += stack.getDamageValue();
-            itemsHash += stack.getComponents().hashCode();
+            itemsHash += java.util.Objects.hashCode(stack.getTag());
         }
         return itemsHash;
     }

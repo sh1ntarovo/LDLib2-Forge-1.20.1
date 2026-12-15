@@ -18,6 +18,11 @@ import javax.annotation.ParametersAreNonnullByDefault;
 @ParametersAreNonnullByDefault
 @MethodsReturnNonnullByDefault
 public interface IContainerUIHolder {
+    /** Factory data used when this holder is opened through the vanilla MenuProvider API. */
+    default void writeClientSideData(net.minecraft.world.inventory.AbstractContainerMenu menu,
+                                     net.minecraft.network.FriendlyByteBuf buffer) {
+    }
+
     /**
      * Creates a {@link ModularUI} instance tied to the specified {@link Player}
      * and managed through a {@link UISyncManager}.

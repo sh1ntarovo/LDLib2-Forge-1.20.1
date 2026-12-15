@@ -4,10 +4,12 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.ByteBufCodecs;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
@@ -19,7 +21,9 @@ import org.jetbrains.annotations.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
 
 public class BlockUIMenuType {
-    public static final StreamCodec<RegistryFriendlyByteBuf, BlockState> BLOCK_STATE_STREAM_CODEC = ByteBufCodecs.fromCodecWithRegistries(BlockState.CODEC);
+    public static final StreamCodec<FriendlyByteBuf, BlockState> BLOCK_STATE_STREAM_CODEC = StreamCodec.of(
+            (buffer, state) -> buffer.writeVarInt(net.minecraft.world.level.block.Block.getId(state)),
+            buffer -> net.minecraft.world.level.block.Block.stateById(buffer.readVarInt()));
 
     /**
      * Opens a UI for the specified player at the given block position if the block at that position
@@ -33,15 +37,16 @@ public class BlockUIMenuType {
         var blockstate = player.level().getBlockState(pos);
         if (blockstate.getBlock() instanceof BlockUI blockUI) {
             var holder = blockUI.createUIHolder(player, pos, blockstate);
-            return player.openMenu(holder).isPresent();
+            NetworkHooks.openScreen(player, holder, buffer -> holder.writeClientSideData(null, buffer));
+            return player.containerMenu instanceof ModularUIContainerMenu;
         }
         return false;
     }
 
-    public static ModularUIContainerMenu create(int windowId, Inventory inv, RegistryFriendlyByteBuf data) {
+    public static ModularUIContainerMenu create(int windowId, Inventory inv, FriendlyByteBuf data) {
         var player = inv.player;
         var pos = data.readBlockPos();
-        var blockstate = BLOCK_STATE_STREAM_CODEC.decode(data);
+        var blockstate = net.minecraft.world.level.block.Block.stateById(data.readVarInt());
         if (blockstate.getBlock() instanceof BlockUI blockUI) {
             var holder = blockUI.createUIHolder(player, pos, blockstate);
             return new ModularUIContainerMenu(LDMenuTypes.BLOCK_UI.get(), windowId, inv, holder);
@@ -120,10 +125,9 @@ public class BlockUIMenuType {
             return new ModularUIContainerMenu(LDMenuTypes.BLOCK_UI.get(), containerId, playerInventory, this);
         }
 
-        @Override
-        public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        public void writeClientSideData(AbstractContainerMenu menu, FriendlyByteBuf buffer) {
             buffer.writeBlockPos(pos);
-            BLOCK_STATE_STREAM_CODEC.encode(buffer, blockState);
+            buffer.writeVarInt(net.minecraft.world.level.block.Block.getId(blockState));
         }
 
         @Override

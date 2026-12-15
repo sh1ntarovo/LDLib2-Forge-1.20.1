@@ -5,12 +5,14 @@ import com.lowdragmc.lowdraglib2.LDLib2Registries;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPHubClient;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPMessages;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPRunConfig;
+import com.lowdragmc.lowdraglib2.uitest.mp.MPRoles;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPScenarioBuilder;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPScenarioOptions;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPSegment;
 import com.lowdragmc.lowdraglib2.uitest.report.ReportWriter;
 import com.lowdragmc.lowdraglib2.uitest.report.RunReport;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -21,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -53,6 +56,7 @@ final class MPServerRunner {
     private long drainStartedMs;
     private List<ServerCompiled> scenarios;
     private final Map<String, ServerCompiled> byName = new LinkedHashMap<>();
+    private final Map<String, Set<UUID>> readyClients = new LinkedHashMap<>();
 
     // per-scenario cursor state
     private int scenarioIndex;
@@ -143,6 +147,20 @@ final class MPServerRunner {
         hub.close();
     }
 
+    void onClientReady(ServerPlayer player, String scenario) {
+        if (scenarios != null && !byName.containsKey(scenario)) return;
+        readyClients.computeIfAbsent(scenario, ignored -> new HashSet<>()).add(player.getUUID());
+    }
+
+    private boolean allClientsReady(ServerCompiled compiled) {
+        var ready = readyClients.getOrDefault(compiled.name(), Set.of());
+        for (var role : compiled.options().clients()) {
+            var player = server.getPlayerList().getPlayerByName(MPRoles.usernameFor(role));
+            if (player == null || !ready.contains(player.getUUID())) return false;
+        }
+        return true;
+    }
+
     // region scenario selection
 
     private void compileScenarios() {
@@ -205,6 +223,11 @@ final class MPServerRunner {
             if (!scenarioAborted && System.currentTimeMillis() - scenarioStartedMs > compiled.options().scenarioTimeoutMs()) {
                 abortScenario(compiled, "scenario exceeded its " + compiled.options().scenarioTimeoutMs() + " ms budget");
             }
+            // A client resets its old screen as it enters a scenario. In 1.20 even a
+            // stale close-container packet closes the server's CURRENT menu, regardless
+            // of the packet's menu id. Do not open the next menu until all cleanup packets
+            // have been followed by a ready RPC on their respective game connections.
+            if (!scenarioAborted && cursor == 0 && !allClientsReady(compiled)) return;
             if (scenarioAborted || cursor >= compiled.segments().size()) {
                 endScenario(compiled);
                 continue;
@@ -339,6 +362,7 @@ final class MPServerRunner {
         LDLib2.LOGGER.info("[mptest] --- scenario '{}' {} on the server in {} ms",
                 compiled.name(), currentReport.status, currentReport.durationMs);
         currentReport = null;
+        readyClients.remove(compiled.name());
         cursor = 0;
         scenarioAborted = false;
         scenarioIndex++;
@@ -408,7 +432,7 @@ final class MPServerRunner {
     /** The lazily-created report for a SERVER_WAIT segment, shared across its re-evaluations. */
     private RunReport.StepReport currentSegmentStepReport(MPSegment segment) {
         if (!currentReport.steps.isEmpty()) {
-            var last = currentReport.steps.getLast();
+            var last = currentReport.steps.get(currentReport.steps.size() - 1);
             if (last.index == segment.index + 1) return last;
         }
         return newStepReport(segment);

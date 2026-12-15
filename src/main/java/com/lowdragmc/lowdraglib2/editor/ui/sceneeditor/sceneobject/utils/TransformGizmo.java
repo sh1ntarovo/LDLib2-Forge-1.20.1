@@ -21,8 +21,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.AxisAngle4f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -840,7 +840,7 @@ public class TransformGizmo extends SceneObject implements ISceneRendering, ISce
     public void draw(PoseStack poseStack, MultiBufferSource bufferSource, float partialTicks) {
         if (targetTransform == null) return;
         poseStack.pushPose();
-        poseStack.mulPose(gizmoMatrix());
+        com.lowdragmc.lowdraglib2.client.utils.PoseStackCompat.mulPose(poseStack, gizmoMatrix());
         drawInternal(poseStack, bufferSource, partialTicks);
         poseStack.popPose();
     }
@@ -969,7 +969,7 @@ public class TransformGizmo extends SceneObject implements ISceneRendering, ISce
         // The ball's outline, the outer ring and the angle indicator all face the camera rather than the
         // gizmo, so they are built in world space with the gizmo matrix undone.
         poseStack.pushPose();
-        poseStack.mulPose(gizmoMatrix().invert());
+        com.lowdragmc.lowdraglib2.client.utils.PoseStackCompat.mulPose(poseStack, gizmoMatrix().invert());
         drawBallOutline(poseStack, bufferSource);
         if (isScreenRingVisible()) {
             drawScreenRing(poseStack, bufferSource);

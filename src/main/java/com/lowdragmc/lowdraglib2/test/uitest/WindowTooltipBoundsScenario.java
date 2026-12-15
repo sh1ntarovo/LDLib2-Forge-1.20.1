@@ -204,7 +204,7 @@ public class WindowTooltipBoundsScenario implements UIScenario {
      * The widest line unwrapped, in GUI units — a bound on the fixture, not a prediction.
      *
      * <p>What is actually drawn may be narrower: the same {@code guiWidth()} this scenario is about
-     * also decides where NeoForge wraps tooltip text, so with the fix in place these lines wrap and
+     * also decides where Forge wraps tooltip text, so with the fix in place these lines wrap and
      * the rendered tooltip is narrower still. That only helps; the bound is here to fail loudly if
      * the text is ever edited down to something that could not overflow in the first place.
      */
@@ -233,6 +233,6 @@ public class WindowTooltipBoundsScenario implements UIScenario {
     }
 
     private static int clamp(int value, int limit) {
-        return Math.clamp(value, 0, limit);
+        return Math.max(0, Math.min(limit, value));
     }
 }

@@ -78,9 +78,9 @@ public class VariableNodeModel extends NodeModel implements ISingleInputPortNode
     public DeclarationModel getDeclarationModel() {
         if (declarationModel == null) {
             var result = PlaceholderModelHelper.tryGetPlaceholderGraphElementModel(graphModel, declarationModelUid);
-            if (result.isSuccess()) {
+            if (result.result().isPresent()) {
                 PlaceholderModelHelper.setPlaceholderCapabilities(this);
-                return (DeclarationModel) result.getOrThrow();
+                return (DeclarationModel) result.getOrThrow(false, error -> { throw new IllegalArgumentException(error); });
             }
         }
         return declarationModel;

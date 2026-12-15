@@ -7,8 +7,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.particle.Particle;
@@ -88,9 +88,9 @@ public class ParticleManager {
         RenderSystem.enableDepthTest();
         RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE2);
         RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
-        Matrix4fStack posestack = RenderSystem.getModelViewStack();
-        posestack.pushMatrix();
-        posestack.mul(pMatrixStack.last().pose());
+        PoseStack posestack = RenderSystem.getModelViewStack();
+        posestack.pushPose();
+        com.lowdragmc.lowdraglib2.client.utils.PoseStackCompat.mulPose(posestack, pMatrixStack.last().pose());
         RenderSystem.applyModelViewMatrix();
 
         for(ParticleRenderType particlerendertype : this.particles.keySet()) {
@@ -100,24 +100,34 @@ public class ParticleManager {
                 RenderSystem.setShader(GameRenderer::getParticleShader);
                 RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
                 var tesselator = Tesselator.getInstance();
-                var bufferBuilder = particlerendertype.begin(tesselator, this.textureManager);
-                if (bufferBuilder == null) continue;
+                var bufferBuilder = tesselator.getBuilder();
+                particlerendertype.begin(bufferBuilder, this.textureManager);
 
                 for(var particle : iterable) {
                     particle.render(bufferBuilder, pActiveRenderInfo, pPartialTicks);
                 }
 
-                var data = bufferBuilder.build();
-                if (data == null) continue;
-                BufferUploader.drawWithShader(data);
+                particlerendertype.end(tesselator);
             }
         }
 
-        posestack.popMatrix();
+        posestack.popPose();
         RenderSystem.applyModelViewMatrix();
         RenderSystem.depthMask(true);
         RenderSystem.disableBlend();
         Minecraft.getInstance().gameRenderer.lightTexture().turnOffLightLayer();
+    }
+
+    /** Allows custom queues to retain their opaque/translucent scene rendering phase. */
+    public interface ClassifiedRenderType {
+        boolean isTranslucent();
+    }
+
+    public static boolean isTranslucent(ParticleRenderType type) {
+        if (type instanceof ClassifiedRenderType classified) return classified.isTranslucent();
+        return type != ParticleRenderType.TERRAIN_SHEET
+                && type != ParticleRenderType.PARTICLE_SHEET_OPAQUE
+                && type != ParticleRenderType.PARTICLE_SHEET_LIT;
     }
 
     public static Comparator<ParticleRenderType> makeParticleRenderTypeComparator(List<ParticleRenderType> renderOrder) {

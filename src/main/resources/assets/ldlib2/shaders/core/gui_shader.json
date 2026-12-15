@@ -1,4 +1,5 @@
 {
+    "attributes": ["Position", "UV0", "Color"],
     "vertex": "ldlib2:gui_shader",
     "fragment": "ldlib2:gui_shader",
     "samplers": [

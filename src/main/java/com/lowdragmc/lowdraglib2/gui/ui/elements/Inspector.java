@@ -168,7 +168,7 @@ public class Inspector extends UIElement {
         }
         for (Configurator c : group.getConfigurators()) {
             if (c instanceof ConfiguratorGroup sub) {
-                path.addLast(sub.getLabel().getString());
+                path.add(sub.getLabel().getString());
                 captureRecursive(sub, path, states);
                 path.removeLast();
             }
@@ -188,7 +188,7 @@ public class Inspector extends UIElement {
         }
         for (Configurator c : group.getConfigurators()) {
             if (c instanceof ConfiguratorGroup sub) {
-                path.addLast(sub.getLabel().getString());
+                path.add(sub.getLabel().getString());
                 restoreRecursive(sub, path, states);
                 path.removeLast();
             }

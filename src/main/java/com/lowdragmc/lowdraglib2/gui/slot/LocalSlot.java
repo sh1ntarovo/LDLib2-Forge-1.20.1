@@ -29,7 +29,6 @@ public class LocalSlot extends Slot {
             return Integer.MAX_VALUE;
         }
 
-        @Override
         public int getMaxStackSize(ItemStack stack) {
             return Integer.MAX_VALUE;
         }

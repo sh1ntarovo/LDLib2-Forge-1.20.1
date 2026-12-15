@@ -3,13 +3,12 @@ package com.lowdragmc.lowdraglib2.client.window;
 import com.lowdragmc.lowdraglib2.LDLib2;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.EventPriority;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderFrameEvent;
-import net.neoforged.neoforge.event.GameShuttingDownEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.LinkedHashMap;
@@ -69,7 +68,6 @@ public final class OsWindowManager {
      */
     public static boolean isAvailable() {
         if (!RenderSystem.isOnRenderThread()) return false;
-        if (GLFW.glfwGetPlatform() == GLFW.GLFW_PLATFORM_NULL) return false;
         return !Minecraft.getInstance().getWindow().isFullscreen();
     }
 
@@ -132,9 +130,9 @@ public final class OsWindowManager {
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
-    public static void onFrameRendered(RenderFrameEvent.Post event) {
-        if (ENTRIES.isEmpty()) return;
-        var partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+    public static void onFrameRendered(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || ENTRIES.isEmpty()) return;
+        var partialTick = event.renderTickTime;
         // Copy: a host can close itself (or another) while being driven — a close button runs inside
         // drainInput, so by the time it returns this host may already be gone.
         for (var host : List.copyOf(ENTRIES.keySet())) {
@@ -179,8 +177,7 @@ public final class OsWindowManager {
      * {@code glfwTerminate} — that destroys every remaining window out from under us and leaks the
      * native callback closures we allocated for them.
      */
-    @SubscribeEvent
-    public static void onGameShuttingDown(GameShuttingDownEvent event) {
+    public static void onGameShuttingDown() {
         for (var host : List.copyOf(ENTRIES.keySet())) {
             try {
                 close(host);

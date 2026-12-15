@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI
+import com.lowdragmc.lowdraglib2.gui.ui.UI
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement
 import com.lowdragmc.lowdraglib2.gui.ui.compose.BindableValue
 import net.minecraft.client.Minecraft
@@ -47,10 +48,13 @@ import com.lowdragmc.lowdraglib2.gui.ui.compose.TextArea
 import com.lowdragmc.lowdraglib2.gui.ui.compose.Toggle
 import com.lowdragmc.lowdraglib2.gui.ui.compose.ToggleGroup
 import com.lowdragmc.lowdraglib2.gui.ui.compose.UITemplate
-import com.lowdragmc.lowdraglib2.gui.ui.compose.composeModularUI
+import com.lowdragmc.lowdraglib2.gui.ui.compose.composeUI
+import com.lowdragmc.lowdraglib2.gui.ui.data.ScrollerMode
 import com.lowdragmc.lowdraglib2.gui.ui.elements.codeeditor.language.Languages
+import com.lowdragmc.lowdraglib2.gui.ui.layout.pct
 import com.lowdragmc.lowdraglib2.gui.ui.layout.px
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager
+import com.lowdragmc.lowdraglib2.math.Size
 import com.lowdragmc.lowdraglib2.registry.annotation.LDLRegisterClient
 import com.lowdragmc.lowdraglib2.test.ui.IScreenTest
 import net.minecraft.nbt.CompoundTag
@@ -60,29 +64,43 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
-import net.neoforged.neoforge.fluids.FluidStack
+import net.minecraftforge.fluids.FluidStack
 
 /** Every wrapper that the other demos do not reach: `/ldlib2_screen_test compose_gallery`. */
 @LDLRegisterClient(name = "compose_gallery", registry = "ldlib2:screen_test")
 class TestComposeGallery : IScreenTest {
-    override fun createUI(entityPlayer: Player?): ModularUI =
-        composeModularUI(entityPlayer, StylesheetManager.MODERN) { Gallery() }
+    override fun createUI(entityPlayer: Player?): ModularUI {
+        val composed = composeUI(StylesheetManager.MODERN) { Gallery() }
+        // Re-evaluated by ModularUI on every screen resize, including a change of GUI scale.
+        val ui = UI.of(composed.rootElement, composed.stylesheets, UI.DynamicSizeProvider { screen ->
+            Size.of(minOf(500, maxOf(1, screen.width - 24)), minOf(480, maxOf(1, screen.height - 24)))
+        })
+        return ModularUI.of(ui, entityPlayer)
+    }
 }
 
 @Composable
 private fun Gallery() {
-    Row(layout = { padding { all(6.px) }; gap { all(8.px) } }, classes = "gallery-root") {
-        Box(layout = { width(300.px); gap { all(3.px) } }) {
-            Column(layout = { gap { all(3.px) } }, classes = "gallery-column") {
-                Label(Component.literal("label"), classes = "g-label")
-                TextValues()
-                NumericValues()
-                PickerValues()
-                SlotValues()
+    // The catalogue is taller than a typical GUI-scaled window. Keep its natural content size,
+    // but bound the visible surface so all controls remain reachable by scrolling.
+    ScrollView(
+        layout = { size(100.pct) },
+        scrollerStyle = { mode(ScrollerMode.BOTH) },
+        classes = "gallery-root",
+    ) {
+        Row(layout = { width(480.px); flexShrink(0); padding { all(6.px) }; gap { all(8.px) } }) {
+            Box(layout = { width(300.px); flexShrink(0); gap { all(3.px) } }) {
+                Column(layout = { gap { all(3.px) } }, classes = "gallery-column") {
+                    Label(Component.literal("label"), classes = "g-label")
+                    TextValues()
+                    NumericValues()
+                    PickerValues()
+                    SlotValues()
+                }
+                Structural()
             }
-            Structural()
+            Box(layout = { width(160.px); flexShrink(0) }) { Catalogue() }
         }
-        Box(layout = { width(160.px) }) { Catalogue() }
     }
 }
 

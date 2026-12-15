@@ -17,6 +17,7 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.widget.SlotWidget;
 import dev.emi.emi.api.widget.WidgetHolder;
 import net.minecraft.MethodsReturnNonnullByDefault;
+import net.minecraft.client.Minecraft;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 import java.util.List;
@@ -39,7 +40,7 @@ public abstract class ModularUIEMIRecipe implements EmiRecipe {
                 .removalListener((RemovalNotification<ModularUIEMIRecipe, ModularUI> notification) -> {
                     var value = notification.getValue();
                     if (value != null) {
-                        value.onRemoved();
+                        Minecraft.getInstance().execute(value::onRemoved);
                     }
                 })
                 .build(new CacheLoader<>() {
@@ -64,11 +65,19 @@ public abstract class ModularUIEMIRecipe implements EmiRecipe {
     }
 
     public ModularUI getModularUI() {
-        return uiCache.getUnchecked(this);
+        var minecraft = Minecraft.getInstance();
+        // EMI indexes recipes on a worker. Schedule before entering the cache: waiting inside
+        // its loader could deadlock a render-thread lookup of the same pending UI.
+        return minecraft.isSameThread() ? uiCache.getUnchecked(this)
+                : minecraft.submit(() -> uiCache.getUnchecked(this)).join();
     }
 
     private EMIRecipeIngredientHandler getIngredients() {
-        return ingredientCache.get();
+        var minecraft = Minecraft.getInstance();
+        // The memoized supplier also traverses the UI and invokes ingredient listeners.
+        // Neither that work nor the supplier's lock may be held on EMI's reload worker.
+        return minecraft.isSameThread() ? ingredientCache.get()
+                : minecraft.submit(ingredientCache::get).join();
     }
 
     @Override

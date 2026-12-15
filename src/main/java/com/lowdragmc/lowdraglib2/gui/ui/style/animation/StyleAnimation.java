@@ -10,7 +10,6 @@ import com.lowdragmc.lowdraglib2.utils.animation.*;
 import it.unimi.dsi.fastutil.floats.FloatObjectPair;
 import lombok.Setter;
 import lombok.experimental.Accessors;
-import org.apache.commons.lang3.function.Consumers;
 
 import org.jetbrains.annotations.Nullable;
 import java.util.*;
@@ -43,7 +42,7 @@ public class StyleAnimation {
     @Setter
     private BiConsumer<AnimationRuntime, UIElement> onInterpolate = (r, e) -> {};
     @Setter
-    private Consumer<UIElement> onFinished = Consumers.nop();
+    private Consumer<UIElement> onFinished = (_ignoredConsumer -> {});
 
     private StyleAnimation(@Nullable ModularUI mui) {
         this.mui = mui;
@@ -95,10 +94,10 @@ public class StyleAnimation {
                     currentValue = p.initialValue;
                 }
                 // check if 0 and 1 missing
-                if (slots.isEmpty() || slots.getFirst().leftFloat() != 0f) {
-                    slots.addFirst(FloatObjectPair.of(0f, currentValue));
+                if (slots.isEmpty() || slots.get(0).leftFloat() != 0f) {
+                    slots.add(0, FloatObjectPair.of(0f, currentValue));
                 }
-                if (slots.getLast().leftFloat() != 1f) {
+                if (slots.get(slots.size() - 1).leftFloat() != 1f) {
                     slots.add(FloatObjectPair.of(1f, currentValue));
                 }
                 var keyFrame = KeyFrames.of(p.getInterpolator(), slots.toArray(new FloatObjectPair[0]));
@@ -120,7 +119,7 @@ public class StyleAnimation {
                                 slot -> slot.origin() == animationOrigin
                                         && slot.specificity() == 999
                                         && slot.sourceOrder() == 0,
-                                StyleSlot.of(p, origin, specificity, sourceOrder, slots.getLast().right()));
+                                StyleSlot.of(p, origin, specificity, sourceOrder, slots.get(slots.size() - 1).right()));
                         onFinished.accept(target);
                     }
                 });

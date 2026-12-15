@@ -11,6 +11,13 @@ import com.lowdragmc.lowdraglib2.client.renderer.IRenderer;
 import com.lowdragmc.lowdraglib2.client.shader.LDLibShaders;
 import com.lowdragmc.lowdraglib2.core.mixins.ParticleEngineAccessor;
 import com.lowdragmc.lowdraglib2.editor.resource.IRendererResource;
+import com.lowdragmc.lowdraglib2.editor.resource.EditorResourceEvent;
+import com.lowdragmc.lowdraglib2.editor.resource.ResourceInstance;
+import com.lowdragmc.lowdraglib2.editor.resource.TexturesResource;
+import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.MCSprites;
+import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.OreSprites;
+import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.Sprites;
 import com.lowdragmc.lowdraglib2.editor.resource.PackResourceManager;
 import com.lowdragmc.lowdraglib2.gui.factory.LDMenuTypes;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerScreen;
@@ -25,38 +32,54 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.resources.model.*;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.config.ModConfigEvent;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.event.lifecycle.FMLLoadCompleteEvent;
-import net.neoforged.neoforge.client.event.*;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModContainer;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
+import net.minecraftforge.client.event.*;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.client.ConfigScreenHandler;
 
 @OnlyIn(Dist.CLIENT)
 public class ClientProxy {
 
     public ClientProxy(IEventBus eventBus, ModContainer modContainer) {
         eventBus.register(this);
-        modContainer.registerConfig(ModConfig.Type.CLIENT, LDLibClientConfig.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, LDLibClientConfig.SPEC);
         // Without a screen factory NeoForge shows no Config button for the mod in the mod list, leaving the
         // file as the only way in. ConfigurationScreen builds the screen from the spec.
-        modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        ModLoadingContext.get().registerExtensionPoint(ConfigScreenHandler.ConfigScreenFactory.class,
+                () -> new ConfigScreenHandler.ConfigScreenFactory((mc, parent) -> new LDLibConfigScreen(parent)));
     }
 
     @SubscribeEvent
-    public void onRegisterMenuScreensEvent(final RegisterMenuScreensEvent event) {
-        event.register(LDMenuTypes.PLAYER_UI.get(), ModularUIContainerScreen::new);
-        event.register(LDMenuTypes.HELD_ITEM_UI.get(), ModularUIContainerScreen::new);
-        event.register(LDMenuTypes.BLOCK_UI.get(), ModularUIContainerScreen::new);
-        if (LDLib2.isKubejsLoaded()) {
-            LDKJSMenuTypes.onRegisterMenuScreensEvent(event);
+    @SuppressWarnings("unchecked")
+    public void onLoadBuiltinEditorResource(EditorResourceEvent.LoadBuiltin event) {
+        // Forge 1.20 requires explicit mod-bus registration for IModBusEvent.
+        if (event.resourceInstance.resource == TexturesResource.INSTANCE) {
+            var textures = (ResourceInstance<IGuiTexture>) event.resourceInstance;
+            Sprites.init(textures);
+            MCSprites.init(textures);
+            OreSprites.init(textures);
         }
+    }
+
+    @SubscribeEvent
+    public void onRegisterMenuScreensEvent(final FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+        MenuScreens.register(LDMenuTypes.PLAYER_UI.get(), ModularUIContainerScreen::new);
+        MenuScreens.register(LDMenuTypes.HELD_ITEM_UI.get(), ModularUIContainerScreen::new);
+        MenuScreens.register(LDMenuTypes.BLOCK_UI.get(), ModularUIContainerScreen::new);
+        if (LDLib2.isKubejsLoaded()) {
+            LDKJSMenuTypes.onRegisterMenuScreensEvent();
+        }
+        });
     }
 
     @SubscribeEvent
@@ -81,7 +104,7 @@ public class ClientProxy {
 
     @SubscribeEvent
     public void modelRegistry(final ModelEvent.RegisterGeometryLoaders e) {
-        e.register(LDLib2.id("renderer"), LDLRendererModel.Loader.INSTANCE);
+        e.register("renderer", LDLRendererModel.Loader.INSTANCE);
     }
 
     @SubscribeEvent
@@ -108,9 +131,9 @@ public class ClientProxy {
      * hidden by the rest of the HUD.
      */
     @SubscribeEvent
-    public void registerFontStatsOverlay(RegisterGuiLayersEvent event) {
+    public void registerFontStatsOverlay(RegisterGuiOverlaysEvent event) {
         if (Platform.isDevEnv()) {
-            event.registerAboveAll(LDLib2.id("font_stats"), LDFontStatsOverlay.INSTANCE);
+            event.registerAboveAll("font_stats", LDFontStatsOverlay.INSTANCE);
         }
     }
 
@@ -119,6 +142,8 @@ public class ClientProxy {
         event.registerReloadListener(PackResourceManager.INSTANCE);
         event.registerReloadListener(StylesheetManager.INSTANCE);
         event.registerReloadListener(LDFontManager.INSTANCE);
+        event.registerReloadListener(GuiSpriteManager.getInstance());
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) GuiSpriteManager.getInstance()::clearScaling);
     }
 
     @SubscribeEvent
@@ -127,12 +152,12 @@ public class ClientProxy {
         for (var entry : Minecraft.getInstance().getResourceManager().listResources("models",
                 id -> id.getNamespace().equals(LDLib2.MOD_ID) && id.getPath().endsWith(".json")).entrySet()) {
             if (entry.getValue().sourcePackId().equals(LDLib2.MOD_ID)) {
-                var modelLocation = ResourceLocation.fromNamespaceAndPath(
+                var modelLocation = new ResourceLocation(
                         entry.getKey().getNamespace(),
                         entry.getKey().getPath()
                                 .replace("models/", "")
                                 .replace(".json", ""));
-                event.register(ModelResourceLocation.standalone(modelLocation));
+                event.register(modelLocation);
             }
         }
         IRendererResource.INSTANCE.onAdditionalModel(event::register);

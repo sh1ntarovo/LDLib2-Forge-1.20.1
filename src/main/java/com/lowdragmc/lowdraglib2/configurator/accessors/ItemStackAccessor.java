@@ -40,7 +40,7 @@ public class ItemStackAccessor extends TypesAccessor<ItemStack> {
     @Override
     public ItemStack defaultValue(@Nullable Field field, @Nullable Class<?> type) {
         if (field != null && field.isAnnotationPresent(DefaultValue.class)) {
-            return BuiltInRegistries.ITEM.get(ResourceLocation.parse(field.getAnnotation(DefaultValue.class).stringValue()[0])).getDefaultInstance();
+            return BuiltInRegistries.ITEM.get(new ResourceLocation(field.getAnnotation(DefaultValue.class).stringValue()[0])).getDefaultInstance();
         }
         return ItemStack.EMPTY;
     }
@@ -63,9 +63,9 @@ public class ItemStackAccessor extends TypesAccessor<ItemStack> {
         group.inlineContainer.getLayout().flexDirection(FlexDirection.ROW);
         group.inlineContainer.addChildren(slot, new UIElement().layout(l -> l.flex(1)), inventoryButton);
         var defaultValue = defaultValue(field);
-        var componentsConfigurator = new DataComponentConfigurator(safeStack(supplier).getItem().components(),
-                () -> safeStack(supplier).getComponentsPatch(),
-                patch -> updater.accept(new ItemStack(safeStack(supplier).getItem().builtInRegistryHolder(), safeStack(supplier).getCount(), patch)), forceUpdate);
+        var componentsConfigurator = new DataComponentConfigurator(safeStack(supplier).getItem().getDefaultInstance().getTag(),
+                () -> safeStack(supplier).getTag(),
+                patch -> { var updated = safeStack(supplier).copy(); updated.setTag(patch); updater.accept(updated); }, forceUpdate);
         inventoryButton.setOnClick(event -> {
             // open player inventory to select item
             if (!LDLib2.isClient()) return;
@@ -102,7 +102,7 @@ public class ItemStackAccessor extends TypesAccessor<ItemStack> {
             dialog.addButton(new Button()
                     .setOnClick(e -> {
                         updater.accept(selectedStack[0].copy());
-                        componentsConfigurator.setPrototype(selectedStack[0].getItem().components());
+                        componentsConfigurator.setPrototype(selectedStack[0].getItem().getDefaultInstance().getTag());
                         group.notifyChanges();
                         dialog.close();
                     })
@@ -118,10 +118,11 @@ public class ItemStackAccessor extends TypesAccessor<ItemStack> {
         var itemConfigurator = new RegistrySearchComponent.Item("configurator.item",
                 () -> safeStack(supplier).getItem(),
                 item -> {
-                    updater.accept(new ItemStack(item.builtInRegistryHolder(),
-                            Math.max(safeStack(supplier).getCount(), 1),
-                            safeStack(supplier).getComponentsPatch()));
-                    componentsConfigurator.setPrototype(item.components());
+                    var updated = new ItemStack(item, Math.max(safeStack(supplier).getCount(), 1));
+                    var previousTag = safeStack(supplier).getTag();
+                    updated.setTag(previousTag == null ? null : previousTag.copy());
+                    updater.accept(updated);
+                    componentsConfigurator.setPrototype(item.getDefaultInstance().getTag());
                 },
                 defaultValue.getItem(), forceUpdate);
         var countConfigurator = new NumberConfigurator("ldlib.gui.editor.configurator.count",
@@ -134,21 +135,21 @@ public class ItemStackAccessor extends TypesAccessor<ItemStack> {
         if (LDLib2.isJeiLoaded()) {
             RegistrySearchComponent.JEISupport.ghostItem(group, Predicates.alwaysTrue(), itemStack -> {
                 updater.accept(itemStack);
-                componentsConfigurator.setPrototype(itemStack.getItem().components());
+                componentsConfigurator.setPrototype(itemStack.getItem().getDefaultInstance().getTag());
                 group.notifyChanges();
             });
         }
         if (LDLib2.isReiLoaded()) {
             RegistrySearchComponent.REISupport.ghostItem(group, Predicates.alwaysTrue(), itemStack -> {
                 updater.accept(itemStack);
-                componentsConfigurator.setPrototype(itemStack.getItem().components());
+                componentsConfigurator.setPrototype(itemStack.getItem().getDefaultInstance().getTag());
                 group.notifyChanges();
             });
         }
         if (LDLib2.isEmiLoaded()) {
             RegistrySearchComponent.EMISupport.ghostItem(group, Predicates.alwaysTrue(), itemStack -> {
                 updater.accept(itemStack);
-                componentsConfigurator.setPrototype(itemStack.getItem().components());
+                componentsConfigurator.setPrototype(itemStack.getItem().getDefaultInstance().getTag());
                 group.notifyChanges();
             });
         }

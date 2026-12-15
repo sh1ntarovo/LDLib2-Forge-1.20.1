@@ -1,6 +1,7 @@
 package com.lowdragmc.lowdraglib2.syncdata;
 
 import com.lowdragmc.lowdraglib2.LDLib2;
+import com.lowdragmc.lowdraglib2.networking.compat.MinecraftCodecs;
 import com.lowdragmc.lowdraglib2.client.renderer.IRenderer;
 import com.lowdragmc.lowdraglib2.editor.resource.IResourcePath;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
@@ -32,11 +33,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.ComponentSerialization;
+import com.lowdragmc.lowdraglib2.networking.compat.ByteBufCodecs;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.EntityType;
@@ -44,7 +45,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import com.lowdragmc.lowdraglib2.networking.compat.RecipeHolder;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -52,10 +53,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.crafting.SizedIngredient;
-import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.crafting.FluidIngredient;
-import net.neoforged.neoforge.fluids.crafting.SizedFluidIngredient;
+import com.lowdragmc.lowdraglib2.networking.compat.SizedIngredient;
+import net.minecraftforge.fluids.FluidStack;
+import com.lowdragmc.lowdraglib2.networking.compat.FluidIngredient;
+import com.lowdragmc.lowdraglib2.networking.compat.SizedFluidIngredient;
 import org.jetbrains.annotations.Nullable;
 import org.joml.*;
 
@@ -352,7 +353,7 @@ public class AccessorRegistries {
         registerAccessor(RegistryAccessor.of((Class<BlockEntityType<?>>)(Class<?>)BlockEntityType.class, BuiltInRegistries.BLOCK_ENTITY_TYPE));
         registerAccessor(CustomDirectAccessor.builder(UUID.class)
                 .codec(LDLibExtraCodecs.UUID)
-                .streamCodec(UUIDUtil.STREAM_CODEC)
+                .streamCodec(MinecraftCodecs.UUID_STREAM)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(BlockState.class)
                 .codec(BlockState.CODEC)
@@ -393,7 +394,7 @@ public class AccessorRegistries {
                 .build());
         registerAccessor(CustomDirectAccessor.builder(ResourceLocation.class)
                 .codec(ResourceLocation.CODEC)
-                .streamCodec(ResourceLocation.STREAM_CODEC)
+                .streamCodec(MinecraftCodecs.RESOURCE_LOCATION_STREAM)
                 .build());
 
         setPriority(1000);
@@ -420,7 +421,7 @@ public class AccessorRegistries {
                 .copyMark(Vector3i::new)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(Vector4f.class)
-                .codec(ExtraCodecs.VECTOR4F)
+                .codec(MinecraftCodecs.VECTOR4F)
                 .streamCodec(StreamCodec.of(
                         (byteBuf, vector) -> {
                             byteBuf.writeFloat(vector.x);
@@ -461,8 +462,8 @@ public class AccessorRegistries {
                 .build());
         registerAccessor(CustomDirectAccessor.builder(AABB.class)
                 .codec(RecordCodecBuilder.create(instance -> instance.group(
-                        Vec3.CODEC.fieldOf("min").forGetter(AABB::getMinPosition),
-                        Vec3.CODEC.fieldOf("max").forGetter(AABB::getMaxPosition)
+                        Vec3.CODEC.fieldOf("min").forGetter(box -> new Vec3(box.minX, box.minY, box.minZ)),
+                        Vec3.CODEC.fieldOf("max").forGetter(box -> new Vec3(box.maxX, box.maxY, box.maxZ))
                 ).apply(instance, AABB::new)))
                 .streamCodec(StreamCodec.of(
                         (byteBuf, aabb) -> {
@@ -480,7 +481,7 @@ public class AccessorRegistries {
                 .build());
         registerAccessor(CustomDirectAccessor.builder(BlockPos.class)
                 .codec(BlockPos.CODEC)
-                .streamCodec(BlockPos.STREAM_CODEC)
+                .streamCodec(MinecraftCodecs.BLOCK_POS_STREAM)
                 .copyMark(BlockPos::new)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(ChunkPos.class)
@@ -489,13 +490,13 @@ public class AccessorRegistries {
                 .copyMark(chunkPos -> new ChunkPos(chunkPos.x, chunkPos.z))
                 .build());
         registerAccessor(CustomDirectAccessor.builder(FluidStack.class)
-                .codec(FluidStack.OPTIONAL_CODEC)
-                .streamCodec(FluidStack.OPTIONAL_STREAM_CODEC)
-                .customMark(FluidStack::copy, FluidStack::matches)
+                .codec(MinecraftCodecs.FLUID_STACK)
+                .streamCodec(MinecraftCodecs.FLUID_STACK_STREAM)
+                .customMark(FluidStack::copy, FluidStack::isFluidStackIdentical)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(ItemStack.class)
                 .codec(LDLibExtraCodecs.ITEM_STACK)
-                .streamCodec(ItemStack.OPTIONAL_STREAM_CODEC)
+                .streamCodec(MinecraftCodecs.ITEM_STACK_STREAM)
                 .customMark(ItemStack::copy, ItemStack::matches)
                 .build());
         if (LDLib2.isClient()) {
@@ -512,13 +513,13 @@ public class AccessorRegistries {
         registerAccessor(CustomDirectAccessor.builder(RecipeHolder.class)
                 .codec(RecordCodecBuilder.create(instance -> instance.group(
                         ResourceLocation.CODEC.fieldOf("id").forGetter(RecipeHolder::id),
-                        Recipe.CODEC.fieldOf("recipe").forGetter(RecipeHolder::value)
+                        MinecraftCodecs.RECIPE.fieldOf("recipe").forGetter(RecipeHolder::value)
                 ).apply(instance, RecipeHolder::new)))
                 .streamCodec((StreamCodec<RegistryFriendlyByteBuf, RecipeHolder>) (Object)RecipeHolder.STREAM_CODEC)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(Recipe.class, true)
-                .codec((Codec<Recipe>) (Object) Recipe.CODEC)
-                .streamCodec((StreamCodec<RegistryFriendlyByteBuf, Recipe>) (Object)Recipe.STREAM_CODEC)
+                .codec((Codec<Recipe>) (Object) MinecraftCodecs.RECIPE)
+                .streamCodec((StreamCodec<RegistryFriendlyByteBuf, Recipe>) (Object)MinecraftCodecs.RECIPE_STREAM)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(IResourcePath.class, true)
                 .codec(IResourcePath.CODEC)
@@ -529,8 +530,8 @@ public class AccessorRegistries {
                 .streamCodec(UITemplate.STREAM_CODEC)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(Ingredient.class)
-                .codec(Ingredient.CODEC)
-                .streamCodec(Ingredient.CONTENTS_STREAM_CODEC)
+                .codec(MinecraftCodecs.INGREDIENT)
+                .streamCodec(MinecraftCodecs.INGREDIENT_STREAM)
                 .build());
         registerAccessor(CustomDirectAccessor.builder(FluidIngredient.class)
                 .codec(FluidIngredient.CODEC)

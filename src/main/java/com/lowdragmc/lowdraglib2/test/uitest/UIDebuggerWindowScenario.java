@@ -234,6 +234,6 @@ public class UIDebuggerWindowScenario implements UIScenario {
     }
 
     private static int clamp(int value, int limit) {
-        return Math.clamp(value, 0, limit - 1);
+        return Math.max(0, Math.min(limit - 1, value));
     }
 }

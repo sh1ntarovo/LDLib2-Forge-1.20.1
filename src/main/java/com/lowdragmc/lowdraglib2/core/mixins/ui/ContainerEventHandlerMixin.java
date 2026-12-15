@@ -17,16 +17,17 @@ public interface ContainerEventHandlerMixin extends GuiEventListener{
     @Shadow
     List<? extends GuiEventListener> children();
 
-    @Inject(method = "mouseDragged", at = @At(value = "HEAD"), cancellable = true)
-    private void ldlib2$mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY, CallbackInfoReturnable<Boolean> cir) {
+    /** @author LDLib2 backport @reason Route UI drag events before vanilla focused-child dispatch. */
+    @org.spongepowered.asm.mixin.Overwrite
+    default boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         for (var child : children()) {
             if (child instanceof IModularUIHolder holder) {
                 var mui = holder.getModularUI();
-                if (mui != null && mui.getWidget().mouseDragged(mouseX, mouseY, button, dragX, dragY)) {
-                    cir.setReturnValue(true);
-                }
+                if (mui != null && mui.getWidget().mouseDragged(mouseX, mouseY, button, dragX, dragY)) return true;
             }
         }
+        var self = (ContainerEventHandler) this;
+        return self.getFocused() != null && self.isDragging() && button == 0 && self.getFocused().mouseDragged(mouseX, mouseY, button, dragX, dragY);
     }
 
     @Override

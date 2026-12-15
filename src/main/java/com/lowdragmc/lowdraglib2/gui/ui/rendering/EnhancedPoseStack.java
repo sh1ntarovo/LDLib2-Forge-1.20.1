@@ -65,7 +65,7 @@ public class EnhancedPoseStack {
     }
 
     public void mulPose(Matrix4f pose) {
-       this.pose.mulPose(pose);
+       com.lowdragmc.lowdraglib2.client.utils.PoseStackCompat.mulPose(this.pose, pose);
         onTransform.run();
     }
 

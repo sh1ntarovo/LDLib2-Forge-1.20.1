@@ -1,0 +1,8 @@
+plugins { id 'java-library'; id 'maven-publish' }
+group = 'org.appliedenergistics.yoga'
+version = '1.0.0-forge1201'
+base { archivesName = 'yoga-java17' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(17); withSourcesJar() }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+jar { from('LICENSE') { into 'META-INF/licenses/yoga' } }
+dependencies { compileOnly 'org.jetbrains:annotations:26.0.2' }

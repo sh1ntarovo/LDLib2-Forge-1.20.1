@@ -26,7 +26,8 @@ public final class JEIRecipeSlotHandler {
         event.target = modularUI.ui.rootElement;
         event.customData = handler;
         UIEventDispatcher.dispatchAllChildren(event);
-        var pendingBindings = new ArrayList<>(handler.bindings.values()).reversed();
+        var pendingBindings = new ArrayList<>(handler.bindings.values());
+        java.util.Collections.reverse(pendingBindings);
         var result = new ArrayList<Binding>(pendingBindings.size());
         for (var binding : pendingBindings) {
             result.add(binding.build(result.size()));

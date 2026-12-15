@@ -128,7 +128,7 @@ class ShardPlanTest {
         var flat = new LinkedHashMap<String, Long>();
         sorted.forEach(name -> flat.put(name, 1000L));
         var reversed = new LinkedHashMap<String, Long>();
-        sorted.reversed().forEach(name -> reversed.put(name, 1000L));
+        for (int i = sorted.size() - 1; i >= 0; i--) reversed.put(sorted.get(i), 1000L);
 
         assertEquals(ShardPlan.assign(sorted, flat, 3), ShardPlan.assign(sorted, reversed, 3));
     }

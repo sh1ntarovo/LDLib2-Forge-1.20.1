@@ -10,8 +10,8 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -58,7 +58,7 @@ public class GUIContext {
     public final ObjectArrayList<Rect> scissorStack = new ObjectArrayList<>();
     @OnlyIn(Dist.CLIENT)
     private final ObjectArrayList<PostCall> postRenderingCalls = new ObjectArrayList<>();
-    private record PostCall(Consumer<GUIContext> call, PoseStack.Pose pose) {}
+    private record PostCall(Consumer<GUIContext> call, Matrix4f pose, org.joml.Matrix3f normal) {}
     private int lastFBO = -1;
     
     @OnlyIn(Dist.CLIENT)
@@ -170,7 +170,7 @@ public class GUIContext {
     }
 
     public void postRendering(Consumer<GUIContext> call) {
-        postRenderingCalls.add(new PostCall(call, pose.last().copy()));
+        postRenderingCalls.add(new PostCall(call, new Matrix4f(pose.last().pose()), new org.joml.Matrix3f(pose.last().normal())));
     }
 
     public void callPostRendering() {
@@ -180,7 +180,9 @@ public class GUIContext {
             final PostCall postRenderingCall = (PostCall) postCallsElements[i];
             pose.pushPose();
             pose.setIdentity();
-            pose.mulPose(postRenderingCall.pose.pose());
+            pose.last().pose().set(postRenderingCall.pose());
+            pose.last().normal().set(postRenderingCall.normal());
+            refreshLocalMouse();
             postRenderingCall.call.accept(this);
             pose.popPose();
         }

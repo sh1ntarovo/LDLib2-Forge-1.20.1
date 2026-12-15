@@ -6,7 +6,7 @@ import dev.latvian.mods.kubejs.script.ScriptType;
 import dev.latvian.mods.rhino.util.HideFromJS;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -21,10 +21,12 @@ public class KJSBlockUIMenuType {
         var blockstate = player.level().getBlockState(pos);
         var event = new BlockUIEventJS(player, pos, blockstate, id);
         UIEvents.BLOCK.post(ScriptType.SERVER, id, event);
-        return player.openMenu(event).isPresent();
+        if (event.modularUI == null) return false;
+        net.minecraftforge.network.NetworkHooks.openScreen(player, event, buffer -> event.writeClientSideData(null, buffer));
+        return player.containerMenu instanceof ModularUIContainerMenu;
     }
 
-    public static ModularUIContainerMenu create(int windowId, Inventory inv, RegistryFriendlyByteBuf data) {
+    public static ModularUIContainerMenu create(int windowId, Inventory inv, net.minecraft.network.FriendlyByteBuf data) {
         var player = inv.player;
         var pos = data.readBlockPos();
         var blockstate = BlockUIMenuType.BLOCK_STATE_STREAM_CODEC.decode(data);
@@ -57,7 +59,7 @@ public class KJSBlockUIMenuType {
 
         @Override
         @HideFromJS
-        public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
+        public void writeClientSideData(AbstractContainerMenu menu, net.minecraft.network.FriendlyByteBuf buffer) {
             buffer.writeBlockPos(pos);
             BlockUIMenuType.BLOCK_STATE_STREAM_CODEC.encode(buffer, blockState);
             super.writeClientSideData(menu, buffer);

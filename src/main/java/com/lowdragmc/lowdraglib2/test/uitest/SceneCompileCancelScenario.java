@@ -53,6 +53,9 @@ public class SceneCompileCancelScenario implements UIScenario {
     private static final AtomicInteger SLOW_BLOCKS_DONE = new AtomicInteger();
 
     private final List<Throwable> threadFailures = new CopyOnWriteArrayList<>();
+    private final AtomicInteger replacedHookCalls = new AtomicInteger();
+    private final AtomicInteger replacementHookCalls = new AtomicInteger();
+    private int expectedReplacementHookCalls;
     @Nullable
     private Thread.UncaughtExceptionHandler previousHandler;
 
@@ -123,6 +126,11 @@ public class SceneCompileCancelScenario implements UIScenario {
                         .closeScreen()
                         .frames(3))
 
+                .group("replacing blocks from an active render hook",
+                        g -> reentrantReplacementCase(g, false))
+                .group("deleting the cache from an active render hook",
+                        g -> reentrantReplacementCase(g, true))
+
                 .step("nothing was thrown off-thread", this::checkNoThreadFailures)
                 .teardown("restore the uncaught exception handler",
                         ctx -> Thread.setDefaultUncaughtExceptionHandler(previousHandler));
@@ -137,9 +145,56 @@ public class SceneCompileCancelScenario implements UIScenario {
                 .waitUntil("the compile is a few blocks into its first layer", ctx -> SLOW_BLOCKS_DONE.get() >= 3);
     }
 
+    private void reentrantReplacementCase(ScenarioBuilder g, boolean deleteCache) {
+        g.openModularUI("reentrant sync scene", ctx -> sceneUI(ctx, replacingHook(ctx, deleteCache), true))
+                .awaitScreen(ModularUIScreen.class)
+                .awaitModularUI()
+                .waitUntil("the hook replaced the blocks", ctx -> replacedHookCalls.get() > 0)
+                .waitUntil("the replacement compiled every block and layer", ctx ->
+                        replacementHookCalls.get() >= expectedReplacementHookCalls && !renderer(ctx).isCompiling())
+                .frames(3)
+                .step("the cancelled cursor stopped and its replacement completed once", ctx -> {
+                    ctx.check("the old hook ran only for the block which cancelled it",
+                            replacedHookCalls.get() == 1, 1, replacedHookCalls.get());
+                    ctx.check("the replacement visited each block once per layer",
+                            replacementHookCalls.get() == expectedReplacementHookCalls,
+                            expectedReplacementHookCalls, replacementHookCalls.get());
+                })
+                .step("the replacement scene draws", SceneCompileCancelScenario::checkDraws)
+                .closeScreen()
+                .frames(3);
+    }
+
+    private ISceneBlockRenderHook replacingHook(TestContext ctx, boolean deleteCache) {
+        replacedHookCalls.set(0);
+        replacementHookCalls.set(0);
+        var replacement = blocks().stream().filter(pos -> (pos.getX() & 1) == 0).toList();
+        expectedReplacementHookCalls = replacement.size() * RenderType.chunkBufferLayers().size();
+        var replacementHook = new ISceneBlockRenderHook() {
+            @Override
+            public void applyVertexConsumerWrapper(Level world, BlockPos pos, BlockState state,
+                                                   WorldSceneRenderer.VertexConsumerWrapper wrapperBuffer,
+                                                   RenderType layer, float partialTicks) {
+                replacementHookCalls.incrementAndGet();
+            }
+        };
+        return new ISceneBlockRenderHook() {
+            @Override
+            public void applyVertexConsumerWrapper(Level world, BlockPos pos, BlockState state,
+                                                   WorldSceneRenderer.VertexConsumerWrapper wrapperBuffer,
+                                                   RenderType layer, float partialTicks) {
+                if (replacedHookCalls.incrementAndGet() != 1) return;
+                // This callback runs before the current block writes its vertices. Cancellation
+                // must keep that allocation alive until the callback's render step has returned.
+                if (deleteCache) renderer(ctx).deleteCacheBuffer();
+                scene(ctx).setRenderedCore(replacement, replacementHook, false);
+            }
+        };
+    }
+
     private void checkNoThreadFailures(TestContext ctx) {
         if (!threadFailures.isEmpty()) {
-            ctx.attach("thread_failure", threadFailures.getFirst().toString());
+            ctx.attach("thread_failure", threadFailures.get(0).toString());
         }
         ctx.check("no uncaught exception off the render thread", threadFailures.isEmpty());
     }

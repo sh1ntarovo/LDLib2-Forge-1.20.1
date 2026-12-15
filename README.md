@@ -1,3 +1,17 @@
+# LDLib2 for Minecraft 1.20.1 Forge
+
+This is an unofficial Forge backport of [Low-Drag-MC/LDLib2](https://github.com/Low-Drag-MC/LDLib2) by KilaBash and the Low-Drag-MC contributors. It targets **LDLib2 2.2.44.4**, Minecraft **1.20.1**, Forge **47.3.0** and **Java 17**. The port includes the editor and window fixes through [c8f09928](https://github.com/Low-Drag-MC/LDLib2/commit/c8f09928e5e73f36a2cf0631fe080b7e89195d74), the optional Compose module and the Java 17 Yoga backport. See the [LGPL-3.0 license](LICENSE) and the notices under [third-party](third-party).
+
+## Build the Forge port
+
+Use JDK 17 and run `./build.ps1` in PowerShell or `bash gradlew build` in a shell. The installable JAR is in `build/libs/`. The named development JAR is in `build/devlibs/`. For the [Photon 2 Forge port](https://github.com/sh1ntarovo/Photon2-Forge-1.20.1), check out this repository into a directory named `LDLib2` alongside `KilaGraph` and `Photon`.
+
+## Upstream documentation
+
+The original README below describes the NeoForge 1.21.1 project. Use the versions and build commands above for this branch.
+
+---
+
 # LDLib2
 
 <div align="center">

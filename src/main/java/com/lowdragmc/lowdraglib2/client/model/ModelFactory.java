@@ -4,8 +4,8 @@ import com.google.gson.JsonParseException;
 import com.lowdragmc.lowdraglib2.core.mixins.accessor.ModelBakeryAccessor;
 import com.mojang.datafixers.util.Either;
 import com.mojang.math.Transformation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.model.BlockModel;
@@ -53,8 +53,7 @@ public class ModelFactory {
                 return getUnBakedModel(location);
             }
 
-            @Override
-            public @Nullable UnbakedModel getTopLevelModel(ModelResourceLocation modelResourceLocation) {
+            public @Nullable UnbakedModel getTopLevelModel(ResourceLocation modelResourceLocation) {
                 return ModelFactory.getTopLevelModel(modelResourceLocation);
             }
 
@@ -63,20 +62,19 @@ public class ModelFactory {
                 UnbakedModel unbakedmodel = this.getModel(location);
                 if (unbakedmodel instanceof BlockModel blockmodel) {
                     if (blockmodel.getRootModel() == ModelBakery.GENERATION_MARKER) {
-                        return ITEM_MODEL_GENERATOR.generateBlockModel(Material::sprite, blockmodel).bake(this, blockmodel, Material::sprite, state, false);
+                        return ITEM_MODEL_GENERATOR.generateBlockModel(Material::sprite, blockmodel).bake(this, blockmodel, Material::sprite, state, location, false);
                     }
                 }
-                return unbakedmodel.bake(this, Material::sprite, state);
+                return unbakedmodel.bake(this, Material::sprite, state, location);
             }
 
-            @Override
             public @Nullable BakedModel bakeUncached(UnbakedModel unbakedModel, ModelState modelState, Function<Material, TextureAtlasSprite> function) {
                 if (unbakedModel instanceof BlockModel blockmodel) {
                     if (blockmodel.getRootModel() == ModelBakery.GENERATION_MARKER) {
-                        return ITEM_MODEL_GENERATOR.generateBlockModel(Material::sprite, blockmodel).bake(this, blockmodel, Material::sprite, modelState, false);
+                        return ITEM_MODEL_GENERATOR.generateBlockModel(Material::sprite, blockmodel).bake(this, blockmodel, Material::sprite, modelState, ModelBakery.MISSING_MODEL_LOCATION, false);
                     }
                 }
-                return unbakedModel.bake(this, Material::sprite, modelState);
+                return unbakedModel.bake(this, Material::sprite, modelState, ModelBakery.MISSING_MODEL_LOCATION);
             }
 
             @Override
@@ -99,17 +97,16 @@ public class ModelFactory {
         return new ModelBaker() {
             @Override
             public UnbakedModel getModel(ResourceLocation location) {
-                var model = getTopLevelModel(ModelResourceLocation.standalone(location));
+                var model = getTopLevelModel(location);
                 if (model != null) return model;
-                var missing = getTopLevelModel(ModelBakery.MISSING_MODEL_VARIANT);
+                var missing = getTopLevelModel(ModelBakery.MISSING_MODEL_LOCATION);
                 if (missing == null) {
                     throw new IllegalStateException("Missing model is not registered");
                 }
                 return missing;
             }
 
-            @Override
-            public @Nullable UnbakedModel getTopLevelModel(ModelResourceLocation modelResourceLocation) {
+            public @Nullable UnbakedModel getTopLevelModel(ResourceLocation modelResourceLocation) {
                 return ModelFactory.getTopLevelModel(modelResourceLocation);
             }
 
@@ -118,20 +115,19 @@ public class ModelFactory {
                 UnbakedModel unbakedmodel = this.getModel(location);
                 if (unbakedmodel instanceof BlockModel blockmodel) {
                     if (blockmodel.getRootModel() == ModelBakery.GENERATION_MARKER) {
-                        return ITEM_MODEL_GENERATOR.generateBlockModel(sprites, blockmodel).bake(this, blockmodel, sprites, state, false);
+                        return ITEM_MODEL_GENERATOR.generateBlockModel(sprites, blockmodel).bake(this, blockmodel, sprites, state, location, false);
                     }
                 }
-                return unbakedmodel.bake(this, sprites, state);
+                return unbakedmodel.bake(this, sprites, state, location);
             }
 
-            @Override
             public @Nullable BakedModel bakeUncached(UnbakedModel unbakedModel, ModelState modelState, Function<Material, TextureAtlasSprite> function) {
                 if (unbakedModel instanceof BlockModel blockmodel) {
                     if (blockmodel.getRootModel() == ModelBakery.GENERATION_MARKER) {
-                        return ITEM_MODEL_GENERATOR.generateBlockModel(function, blockmodel).bake(this, blockmodel, function, modelState, false);
+                        return ITEM_MODEL_GENERATOR.generateBlockModel(function, blockmodel).bake(this, blockmodel, function, modelState, ModelBakery.MISSING_MODEL_LOCATION, false);
                     }
                 }
-                return unbakedModel.bake(this, function, modelState);
+                return unbakedModel.bake(this, function, modelState, ModelBakery.MISSING_MODEL_LOCATION);
             }
 
             @Override
@@ -157,11 +153,11 @@ public class ModelFactory {
                 return ((ModelBakeryAccessor) modelBakery).invokeGetModel(modelLocation);
             }
         } catch (Throwable ignored) {
-            return ((ModelBakeryAccessor) modelBakery).getMissingModel();
+            return ((ModelBakeryAccessor) modelBakery).invokeGetModel(ModelBakery.MISSING_MODEL_LOCATION);
         }
     }
 
-    public static @Nullable UnbakedModel getTopLevelModel(ModelResourceLocation modelLocation) {
+    public static @Nullable UnbakedModel getTopLevelModel(ResourceLocation modelLocation) {
         return ((ModelBakeryAccessor)getModelBakery()).getTopLevelModels().get(modelLocation);
     }
 
@@ -190,7 +186,7 @@ public class ModelFactory {
                 model.resolveParents(accessor::invokeGetModel);
                 return model;
             } catch (Throwable ignored) {
-                return accessor.getMissingModel();
+                return accessor.invokeGetModel(ModelBakery.MISSING_MODEL_LOCATION);
             }
         }
     }
@@ -202,7 +198,7 @@ public class ModelFactory {
                 return ((ModelBakeryAccessor) modelBakery).getUnbakedCache().get(modelLocation);
             }
         } catch (Throwable ignored) {
-            return ((ModelBakeryAccessor) modelBakery).getMissingModel();
+            return ((ModelBakeryAccessor) modelBakery).invokeGetModel(ModelBakery.MISSING_MODEL_LOCATION);
         }
     }
 

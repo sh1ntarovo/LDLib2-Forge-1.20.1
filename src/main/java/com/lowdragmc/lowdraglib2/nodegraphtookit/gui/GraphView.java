@@ -71,7 +71,6 @@ import lombok.Getter;
 import lombok.Setter;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.network.chat.Component;
-import org.apache.commons.lang3.function.Consumers;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
@@ -248,7 +247,7 @@ public class GraphView extends UIElement {
         addEventListener(UIEvents.VALIDATE_COMMAND, this::onValidateCommand);
         addEventListener(UIEvents.EXECUTE_COMMAND, this::onExecuteCommand);
 
-        setEnforceFocus(Consumers.nop());
+        setEnforceFocus((_ignoredConsumer -> {}));
 
         // ItemLibrary is hidden until explicitly shown — popup visibility is state-driven.
         Style.importantPipeline(itemLibrary.getLayout(), l -> l.display(TaffyDisplay.NONE));
@@ -575,7 +574,7 @@ public class GraphView extends UIElement {
             return;
         }
 
-        var first = graphLogEntries.getFirst();
+        var first = graphLogEntries.get(0);
         graphLogSummary.setText(formatGraphLogEntry(first));
         Style.importantPipeline(graphLogSummary.getTextStyle(), s -> s.textColor(graphLogLevelColor(first.level())));
         graphLogCount.setText(graphLogEntries.size() > 1
@@ -703,16 +702,15 @@ public class GraphView extends UIElement {
         graphModel.getCurrentGraphChangeDescription().clear();
         // placeholders
         for (var placeholder : graphModel.getPlaceholders()) {
-            switch (placeholder) {
-                case DeclarationModel declarationModel: continue;
-                case WirePlaceHolder wirePlaceHolder:
-                    createWireUI(wirePlaceHolder);
+            if (placeholder instanceof DeclarationModel declarationModel) {
+continue;
+} else if (placeholder instanceof WirePlaceHolder wirePlaceHolder) {
+createWireUI(wirePlaceHolder);
                     continue;
-                case NodePlaceholder nodePlaceholder:
-                    createAndAddModelElement(nodePlaceholder);
-                    break;
-                default: break;
-            }
+} else if (placeholder instanceof NodePlaceholder nodePlaceholder) {
+createAndAddModelElement(nodePlaceholder);
+                    
+}
         }
 
 //        ContentViewContainer.Add(m_MarkersParent);
@@ -1380,7 +1378,11 @@ public class GraphView extends UIElement {
     }
 
     protected void onDragEnd(UIEvent event) {
-        if (event.dragHandler.draggingObject instanceof DragMove(var targetWasSelected, var target, var movables)) {
+        if (event.dragHandler.draggingObject instanceof DragMove matchedDragMove1) {
+            var targetWasSelected = matchedDragMove1.targetWasSelected();
+            var target = matchedDragMove1.target();
+            var movables = matchedDragMove1.movables();
+
             var offset = new Vector2f(event.x - event.dragStartX, event.y - event.dragStartY);
             clearSnapGuides();
             if (offset.lengthSquared() < 1f) {
@@ -1538,7 +1540,9 @@ public class GraphView extends UIElement {
     }
 
     protected void onGraphViewDragSourceUpdate(UIEvent event) {
-        if (event.dragHandler.getDraggingObject() instanceof DragRegionSelection(var selectionRect)) {
+        if (event.dragHandler.getDraggingObject() instanceof DragRegionSelection matchedDragRegionSelection2) {
+            var selectionRect = matchedDragRegionSelection2.selectionRect();
+
             var minX = Math.min(event.dragStartX, event.x);
             var minY = Math.min(event.dragStartY, event.y);
             var localMouse = graphView.getLocalMouse(minX, minY);
@@ -1560,7 +1564,9 @@ public class GraphView extends UIElement {
     }
 
     protected void onGraphViewDragEnd(UIEvent event) {
-        if (event.dragHandler.getDraggingObject() instanceof DragRegionSelection(var selectionRect)) {
+        if (event.dragHandler.getDraggingObject() instanceof DragRegionSelection matchedDragRegionSelection3) {
+            var selectionRect = matchedDragRegionSelection3.selectionRect();
+
             selectionRect.removeSelf();
             if (dragRegionSelection != null) {
                 batchSelection(() -> {
@@ -1974,7 +1980,7 @@ public class GraphView extends UIElement {
             var allModels = new ArrayList<>(changeset.getNewModels());
             allModels.addAll(changeset.getDeletedModels());
             for (var uid : allModels) {
-                if (graphModel.getModel(uid) instanceof GraphElementModel model && model.getContainer() instanceof GraphElementModel container) {
+                if ((Object) graphModel.getModel(uid) instanceof GraphElementModel model && model.getContainer() instanceof GraphElementModel container) {
                     // Whatever change hint was there is superseded by Unspecified.
                     changedModels.put(container.getUid(), ChangeHintList.UNSPECIFIED);
                 }

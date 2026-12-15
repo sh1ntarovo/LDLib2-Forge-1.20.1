@@ -17,11 +17,12 @@ import lombok.experimental.Accessors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.metadata.gui.GuiSpriteScaling;
+import com.lowdragmc.lowdraglib2.client.GuiSpriteScaling;
+import com.lowdragmc.lowdraglib2.client.GuiSpriteManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -37,7 +38,7 @@ public class VanillaSpriteTexture extends TransformTexture {
     @ConfigSearch(searchConfiguratorMethod = "searchSprites")
     @Getter
     @Setter
-    private ResourceLocation sprite = ResourceLocation.withDefaultNamespace("toast/recipe_book");
+    private ResourceLocation sprite = new ResourceLocation("toast/recipe_book");
 
     @Configurable
     @ConfigColor
@@ -59,7 +60,7 @@ public class VanillaSpriteTexture extends TransformTexture {
 
     @HideFromJS
     public static VanillaSpriteTexture of(String sprite) {
-        return of(ResourceLocation.parse(sprite));
+        return of(new ResourceLocation(sprite));
     }
 
     @RemapForJS("of")
@@ -81,7 +82,7 @@ public class VanillaSpriteTexture extends TransformTexture {
         if (sprite == null || width <= 0 || height <= 0) {
             return;
         }
-        var spriteManager = Minecraft.getInstance().getGuiSprites();
+        var spriteManager = GuiSpriteManager.getInstance();
         TextureAtlasSprite atlasSprite = spriteManager.getSprite(sprite);
         GuiSpriteScaling scaling = spriteManager.getSpriteScaling(atlasSprite);
         if (scaling instanceof GuiSpriteScaling.Stretch) {
@@ -100,14 +101,14 @@ public class VanillaSpriteTexture extends TransformTexture {
             @Override
             @NotNull
             public ResourceLocation defaultValue() {
-                return ResourceLocation.withDefaultNamespace("toast/recipe_book");
+                return new ResourceLocation("toast/recipe_book");
             }
 
             @Override
             public void search(String word, IResultHandler<ResourceLocation> searchHandler) {
                 var lowerWord = word.toLowerCase();
-                var atlas = Minecraft.getInstance().getGuiSprites().textureAtlas;
-                for (var key : atlas.getTextures().keySet()) {
+                var sprites = GuiSpriteManager.getInstance().spriteIds();
+                for (var key : sprites) {
                     if (Thread.currentThread().isInterrupted()) return;
                     if (key.toString().toLowerCase().contains(lowerWord)) {
                         searchHandler.acceptResult(key);
@@ -149,10 +150,10 @@ public class VanillaSpriteTexture extends TransformTexture {
         if (uWidth == 0 || vHeight == 0) return;
         innerBlitFloat(graphics, sprite,
                 x, x + uWidth, y, y + vHeight,
-                sprite.getU((float) uPosition / textureWidth),
-                sprite.getU((uPosition + uWidth) / textureWidth),
-                sprite.getV((float) vPosition / textureHeight),
-                sprite.getV((vPosition + vHeight) / textureHeight));
+                sprite.getU(16f * uPosition / textureWidth),
+                sprite.getU(16f * (uPosition + uWidth) / textureWidth),
+                sprite.getV(16f * vPosition / textureHeight),
+                sprite.getV(16f * (vPosition + vHeight) / textureHeight));
     }
 
     /**
@@ -169,10 +170,10 @@ public class VanillaSpriteTexture extends TransformTexture {
 
         var matrix = graphics.pose().last().pose();
         var buffer = graphics.bufferSource().getBuffer(LDLibRenderTypes.guiTexture(sprite.atlasLocation()));
-        buffer.addVertex(matrix, x1, y1, 0).setUv(u0, v0).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x1, y2, 0).setUv(u0, v1).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x2, y2, 0).setUv(u1, v1).setColor(r, g, b, a);
-        buffer.addVertex(matrix, x2, y1, 0).setUv(u1, v0).setColor(r, g, b, a);
+        buffer.vertex(matrix, x1, y1, 0).uv(u0, v0).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x1, y2, 0).uv(u0, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x2, y2, 0).uv(u1, v1).color(r, g, b, a).endVertex();
+        buffer.vertex(matrix, x2, y1, 0).uv(u1, v0).color(r, g, b, a).endVertex();
     }
 
     @OnlyIn(Dist.CLIENT)

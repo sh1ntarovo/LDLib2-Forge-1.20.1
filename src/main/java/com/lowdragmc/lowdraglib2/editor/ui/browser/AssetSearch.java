@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * A name search over everything under a folder, walked on a virtual thread. Matches are queued as they
+ * A name search over everything under a folder, walked on a daemon thread. Matches are queued as they
  * are found for the browser to take off per tick; a new query is a new instance and the old one is
  * {@link #cancel() cancelled}.
  * <p>
@@ -48,7 +48,11 @@ public final class AssetSearch {
         this.query = query.toLowerCase(Locale.ROOT);
         this.resourceExtensions = List.copyOf(resourceExtensions);
         this.limit = limit;
-        this.thread = async ? Thread.ofVirtual().name("ldlib2-asset-search").start(this::run) : null;
+        this.thread = async ? new Thread(this::run, "ldlib2-asset-search") : null;
+        if (thread != null) {
+            thread.setDaemon(true);
+            thread.start();
+        }
     }
 
     /**

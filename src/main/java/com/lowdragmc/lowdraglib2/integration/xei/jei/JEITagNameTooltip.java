@@ -10,7 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
-import net.neoforged.neoforge.common.Tags;
+import net.minecraftforge.common.Tags;
 import org.apache.commons.lang3.StringUtils;
 
 import javax.annotation.ParametersAreNonnullByDefault;
@@ -79,7 +79,7 @@ final class JEITagNameTooltip {
         return List.of(
                 Component.translatable("jei.tooltip.recipe.tag", StringUtils.capitalize(registryName))
                         .withStyle(ChatFormatting.GRAY),
-                Component.translatableWithFallback(Tags.getTagTranslationKey(tagKey), "#" + tagKey.location())
+                Component.translatableWithFallback("tag." + tagKey.registry().location().getPath() + "." + tagKey.location().getNamespace() + "." + tagKey.location().getPath().replace('/', '.'), "#" + tagKey.location())
                         .withStyle(ChatFormatting.GRAY)
         );
     }

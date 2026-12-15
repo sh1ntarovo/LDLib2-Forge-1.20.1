@@ -91,13 +91,25 @@ public final class MPTestOrchestrator {
 
             // From here the children run the show; this side just enforces the global deadline.
             boolean timedOut = false;
-            for (var entry : processes.entrySet()) {
-                long remaining = deadline - System.currentTimeMillis();
-                if (remaining <= 0 || !entry.getValue().waitFor(remaining, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            // Observe all children together: waiting for the server first hides a failed client
+            // launch behind the full global timeout while the server waits for that missing role.
+            while (processes.values().stream().anyMatch(Process::isAlive)) {
+                var failed = processes.entrySet().stream()
+                        .filter(entry -> !entry.getValue().isAlive() && entry.getValue().exitValue() != 0)
+                        .findFirst();
+                if (failed.isPresent()) {
+                    log("'" + failed.get().getKey() + "' failed with code " + failed.get().getValue().exitValue()
+                            + " - closing the hub so survivors can finish and report");
+                    hub.close();
+                    waitUntil(() -> processes.values().stream().noneMatch(Process::isAlive), 30_000, () -> false);
+                    killAll(processes);
+                    break;
+                }
+                if (System.currentTimeMillis() >= deadline) {
                     timedOut = true;
                     break;
                 }
-                log("'" + entry.getKey() + "' exited with code " + entry.getValue().exitValue());
+                Thread.sleep(500);
             }
             if (timedOut) {
                 log("GLOBAL TIMEOUT - closing the hub so survivors shut themselves down");

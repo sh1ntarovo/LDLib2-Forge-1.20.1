@@ -53,7 +53,10 @@ public class WindowDragHelper {
             }
         });
         element.addEventListener(UIEvents.DRAG_SOURCE_UPDATE, e -> {
-            if (e.dragHandler.draggingObject instanceof DragMove(var sx, var sy)) {
+            if (e.dragHandler.draggingObject instanceof DragMove matchedDragMove1) {
+            var sx = matchedDragMove1.startX();
+            var sy = matchedDragMove1.startY();
+
                 var normalPosOffset = element.getLocalMouseNormal(e.x - e.dragStartX, e.y - e.dragStartY);
                 target.getLayout()
                         .left(sx + normalPosOffset.x)

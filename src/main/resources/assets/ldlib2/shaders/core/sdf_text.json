@@ -1,4 +1,5 @@
 {
+    "attributes": ["Position", "Color", "UV0", "UV2"],
     "vertex": "ldlib2:sdf_text",
     "fragment": "ldlib2:sdf_text",
     "samplers": [

@@ -2,12 +2,14 @@ package com.lowdragmc.lowdraglib2.uitest;
 
 import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.Platform;
+import com.lowdragmc.lowdraglib2.networking.rpc.RPCPacket;
+import com.lowdragmc.lowdraglib2.syncdata.rpc.RPCSender;
 import com.lowdragmc.lowdraglib2.uitest.mp.MPRunConfig;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.TickEvent.ServerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -17,11 +19,19 @@ import org.jetbrains.annotations.Nullable;
  */
 @EventBusSubscriber(modid = LDLib2.MOD_ID)
 public final class MPServerBootstrap {
+    public static final String SCENARIO_READY_RPC = "ldlib2:mptest_scenario_ready";
 
     @Nullable
     private static MPServerRunner runner;
 
     private MPServerBootstrap() {
+    }
+
+    /** Inert outside an explicitly armed MP test run. Uses the normal game connection. */
+    @RPCPacket(SCENARIO_READY_RPC)
+    public static void scenarioReady(RPCSender sender, String scenario) {
+        var player = sender.asPlayer();
+        if (runner != null && player != null) runner.onClientReady(player, scenario);
     }
 
     @SubscribeEvent
@@ -34,7 +44,8 @@ public final class MPServerBootstrap {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post event) {
+    public static void onServerTick(ServerTickEvent event) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;
         if (runner != null) {
             runner.tick();
         }

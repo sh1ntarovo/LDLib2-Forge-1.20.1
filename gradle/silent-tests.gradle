@@ -1,0 +1,19 @@
+// Keep development clients silent before Minecraft initializes its sound engine.
+// This only edits each development run's own options file.
+legacyForge.runs.configureEach { configuredRun ->
+    def runTaskName = 'run' + configuredRun.name.substring(0, 1).toUpperCase(Locale.ROOT) + configuredRun.name.substring(1)
+    tasks.matching { it.name == runTaskName }.configureEach {
+        doFirst {
+            if (configuredRun.type.get() == 'client') {
+                def directory = configuredRun.gameDirectory.get().asFile
+                directory.mkdirs()
+                def options = new File(directory, 'options.txt')
+                def lines = options.isFile() ? options.readLines('UTF-8') : []
+                lines.removeAll { it.startsWith('soundCategory_master:') }
+                lines.add('soundCategory_master:0.0')
+                options.setText(lines.join('\n') + '\n', 'UTF-8')
+                logger.lifecycle("Muted test client in ${directory}")
+            }
+        }
+    }
+}

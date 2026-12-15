@@ -15,6 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Final;
+import net.minecraft.client.renderer.block.model.BlockModel;
+import java.io.IOException;
+import java.util.Map;
 import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.Collection;
@@ -27,6 +31,8 @@ import java.util.Collection;
 public abstract class ModelBakeryMixin {
 
     @Shadow abstract UnbakedModel getModel(ResourceLocation modelPath);
+    @Shadow protected abstract BlockModel loadBlockModel(ResourceLocation modelPath) throws IOException;
+    @Shadow @Final private Map<ResourceLocation, UnbakedModel> unbakedCache;
 
     @WrapOperation(method = "getModel",
               at = @At(value = "INVOKE",
@@ -46,21 +52,22 @@ public abstract class ModelBakeryMixin {
         original.call(instance, s, objects);
     }
 
-    @ModifyExpressionValue(method = "registerModelAndLoadDependencies",
-                           at = @At(value = "INVOKE",
-                                    target = "Lnet/minecraft/client/resources/model/UnbakedModel;getDependencies()Ljava/util/Collection;"))
-    protected Collection<ResourceLocation> ldlib2$changeLoadedModel(Collection<ResourceLocation> original,
-                                                                   @Local(argsOnly = true) ModelResourceLocation modelResourceLocation,
-                                                                   @Local(argsOnly = true) LocalRef<UnbakedModel> model) {
-        if (!modelResourceLocation.getVariant().equals(ModelResourceLocation.STANDALONE_VARIANT)) {
-            ResourceLocation resourceLocation = modelResourceLocation.id();
-            var block = BuiltInRegistries.BLOCK.get(resourceLocation);
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "cacheAndQueueDependencies", at = @At("HEAD"), argsOnly = true)
+    private UnbakedModel ldlib2$useProceduralBlockModel(UnbakedModel model, ResourceLocation location) {
+        if (location instanceof ModelResourceLocation modelLocation && !modelLocation.getVariant().equals("inventory")) {
+            var block = BuiltInRegistries.BLOCK.get(new ResourceLocation(location.getNamespace(), location.getPath()));
             if (block instanceof IBlockRendererProvider) {
-                UnbakedModel newModel = getModel(LDLib2.id("block/renderer_model"));
-                model.set(newModel);
-                return newModel.getDependencies();
+                // getModel drains the same loading queue we are inside; re-entering it would
+                // load this block state again and report a spurious circular dependency.
+                return unbakedCache.computeIfAbsent(LDLib2.id("block/renderer_model"), id -> {
+                    try { return loadBlockModel(id); }
+                    catch (IOException error) {
+                        LDLib2.LOGGER.error("Could not load the procedural renderer model", error);
+                        return unbakedCache.get(ModelBakery.MISSING_MODEL_LOCATION);
+                    }
+                });
             }
         }
-        return original;
+        return model;
     }
 }

@@ -136,7 +136,7 @@ public class EditorWindow extends UIElement {
                 editorWindow.dockingBack = false;
             } else {
                 Minecraft.getInstance().getToasts().addToast(new SystemToast(
-                        new SystemToast.SystemToastId(1000L),
+                        SystemToast.SystemToastIds.PERIODIC_NOTIFICATION,
                         Component.translatable("editor.minimized.title"),
                         Component.translatable("editor.minimized.tips")
                 ));
@@ -488,7 +488,7 @@ public class EditorWindow extends UIElement {
             currentEditor = null;
             hideHost();
         } else {
-            showEditor(editors.lastEntry().getKey());
+            showEditor(new java.util.ArrayList<>(editors.keySet()).get(editors.size() - 1));
         }
     }
 

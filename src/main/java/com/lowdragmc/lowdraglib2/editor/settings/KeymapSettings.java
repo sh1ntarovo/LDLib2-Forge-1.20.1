@@ -31,10 +31,7 @@ import java.util.Map;
 public class KeymapSettings implements Settings {
     public static final ResourceLocation ID = LDLib2.id("keymap");
 
-    private static final Codec<Keymap.Bindings> BINDINGS_CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            KeyChord.CODEC.optionalFieldOf("primary", KeyChord.UNBOUND).forGetter(Keymap.Bindings::primary),
-            KeyChord.CODEC.optionalFieldOf("secondary", KeyChord.UNBOUND).forGetter(Keymap.Bindings::secondary)
-    ).apply(instance, Keymap.Bindings::new));
+    private static final Codec<Keymap.Bindings> BINDINGS_CODEC = Keymap.Bindings.CODEC;
 
     public static final Codec<KeymapSettings> CODEC = Codec
             .unboundedMap(ResourceLocation.CODEC, BINDINGS_CODEC)

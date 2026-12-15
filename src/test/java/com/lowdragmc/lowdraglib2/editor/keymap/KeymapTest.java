@@ -21,9 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * what happens to a binding the user changed.
  */
 class KeymapTest {
-    private static final ResourceLocation SAVE = ResourceLocation.fromNamespaceAndPath("ldlib2", "editor.save");
-    private static final ResourceLocation DELETE_NODE = ResourceLocation.fromNamespaceAndPath("ldlib2", "graph.delete");
-    private static final ResourceLocation DELETE_FILE = ResourceLocation.fromNamespaceAndPath("ldlib2", "browser.delete");
+    private static final ResourceLocation SAVE = new ResourceLocation("ldlib2", "editor.save");
+    private static final ResourceLocation DELETE_NODE = new ResourceLocation("ldlib2", "graph.delete");
+    private static final ResourceLocation DELETE_FILE = new ResourceLocation("ldlib2", "browser.delete");
 
     /** Stands in for the editor: the questions a context can ask, answered by the test. */
     private record TestContext(KeyChord chord, Set<Class<?>> focus, boolean typing,
@@ -252,7 +252,7 @@ class KeymapTest {
 
     @Test
     void overridesForUnknownActionsSurvive() {
-        var other = ResourceLocation.fromNamespaceAndPath("othermod", "editor.thing");
+        var other = new ResourceLocation("othermod", "editor.thing");
         var keymap = new Keymap();
         keymap.register(EditorAction.builder(SAVE).defaultChord(KeyChord.ctrl(GLFW.GLFW_KEY_S))
                 .onAction(() -> {}).build());

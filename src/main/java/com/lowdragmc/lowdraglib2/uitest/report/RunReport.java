@@ -65,7 +65,9 @@ public class RunReport {
 
     public static class Environment {
         public String minecraft = "";
-        public String neoforge = "";
+        public String forge = "";
+        /** Kept so archived reports written by the original NeoForge runner still deserialize. */
+        @Deprecated public String neoforge = "";
         public String java = "";
         public String os = "";
         /**

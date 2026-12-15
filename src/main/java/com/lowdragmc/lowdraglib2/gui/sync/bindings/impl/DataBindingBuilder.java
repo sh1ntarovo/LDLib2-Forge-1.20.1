@@ -12,9 +12,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.fluids.FluidStack;
-import org.apache.commons.lang3.function.Consumers;
-import org.apache.commons.lang3.function.Suppliers;
+import net.minecraftforge.fluids.FluidStack;
 
 import javax.annotation.Nonnull;
 import org.jetbrains.annotations.Nullable;
@@ -165,8 +163,8 @@ public class DataBindingBuilder<T> {
         if (isRemote) {
             if (remoteSetter != null || remoteGetter != null) {
                 binding.setRemoteDataSource(IDataSource.of(
-                        remoteSetter == null ? Consumers.nop() : remoteSetter,
-                        remoteGetter == null ? Suppliers.nul() : remoteGetter
+                        remoteSetter == null ? (_ignoredConsumer -> {}) : remoteSetter,
+                        remoteGetter == null ? (() -> null) : remoteGetter
                         )
                 );
             }
@@ -204,11 +202,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<ItemStack> itemStackS2C(Supplier<ItemStack> getter) {
-        return itemStack(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return itemStack(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<ItemStack> itemStackC2S(Consumer<ItemStack> setter) {
-        return itemStack(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return itemStack((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<FluidStack> fluidStack(Supplier<FluidStack> getter, Consumer<FluidStack> setter) {
@@ -216,11 +214,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<FluidStack> fluidStackS2C(Supplier<FluidStack> getter) {
-        return fluidStack(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return fluidStack(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<FluidStack> fluidStackC2S(Consumer<FluidStack> setter) {
-        return fluidStack(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return fluidStack((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Block> block(Supplier<Block> getter, Consumer<Block> setter) {
@@ -228,11 +226,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Block> blockS2C(Supplier<Block> getter) {
-        return block(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return block(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Block> blockC2S(Consumer<Block> setter) {
-        return block(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return block((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Tag> tag(Supplier<Tag> getter, Consumer<Tag> setter) {
@@ -240,11 +238,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Tag> tagS2C(Supplier<Tag> getter) {
-        return tag(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return tag(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Tag> tagC2S(Consumer<Tag> setter) {
-        return tag(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return tag((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Component> component(Supplier<Component> getter, Consumer<Component> setter) {
@@ -252,11 +250,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Component> componentS2C(Supplier<Component> getter) {
-        return component(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return component(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Component> componentC2S(Consumer<Component> setter) {
-        return component(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return component((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Integer> intVal(Supplier<Integer> getter, Consumer<Integer> setter) {
@@ -264,11 +262,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Integer> intValS2C(Supplier<Integer> getter) {
-        return intVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return intVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Integer> intValC2S(Consumer<Integer> setter) {
-        return intVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return intVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Boolean> bool(Supplier<Boolean> getter, Consumer<Boolean> setter) {
@@ -276,11 +274,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Boolean> boolS2C(Supplier<Boolean> getter) {
-        return bool(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return bool(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Boolean> boolC2S(Consumer<Boolean> setter) {
-        return bool(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return bool((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Float> floatVal(Supplier<Float> getter, Consumer<Float> setter) {
@@ -288,11 +286,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Float> floatValS2C(Supplier<Float> getter) {
-        return floatVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return floatVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Float> floatValC2S(Consumer<Float> setter) {
-        return floatVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return floatVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Double> doubleVal(Supplier<Double> getter, Consumer<Double> setter) {
@@ -300,11 +298,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Double> doubleValS2C(Supplier<Double> getter) {
-        return doubleVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return doubleVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Double> doubleValC2S(Consumer<Double> setter) {
-        return doubleVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return doubleVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Long> longVal(Supplier<Long> getter, Consumer<Long> setter) {
@@ -312,11 +310,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Long> longValS2C(Supplier<Long> getter) {
-        return longVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return longVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Long> longValC2S(Consumer<Long> setter) {
-        return longVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return longVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Byte> byteVal(Supplier<Byte> getter, Consumer<Byte> setter) {
@@ -324,11 +322,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Byte> byteValS2C(Supplier<Byte> getter) {
-        return byteVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return byteVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Byte> byteValC2S(Consumer<Byte> setter) {
-        return byteVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return byteVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Short> shortVal(Supplier<Short> getter, Consumer<Short> setter) {
@@ -336,11 +334,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Short> shortValS2C(Supplier<Short> getter) {
-        return shortVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return shortVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Short> shortValC2S(Consumer<Short> setter) {
-        return shortVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return shortVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Character> charVal(Supplier<Character> getter, Consumer<Character> setter) {
@@ -348,11 +346,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<Character> charValS2C(Supplier<Character> getter) {
-        return charVal(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return charVal(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<Character> charValC2S(Consumer<Character> setter) {
-        return charVal(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return charVal((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static <T extends Enum<?>> DataBindingBuilder<T> enumVal(Class<T> clazz, Supplier<T> getter, Consumer<T> setter) {
@@ -360,11 +358,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static <T extends Enum<?>> DataBindingBuilder<T> enumValS2C(Class<T> clazz, Supplier<T> getter) {
-        return enumVal(clazz, getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return enumVal(clazz, getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static <T extends Enum<?>> DataBindingBuilder<T> enumValC2S(Class<T> clazz, Consumer<T> setter) {
-        return enumVal(clazz, Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return enumVal(clazz, (() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<String> string(Supplier<String> getter, Consumer<String> setter) {
@@ -372,11 +370,11 @@ public class DataBindingBuilder<T> {
     }
 
     public static DataBindingBuilder<String> stringS2C(Supplier<String> getter) {
-        return string(getter, Consumers.nop()).c2sStrategy(SyncStrategy.NONE);
+        return string(getter, (_ignoredConsumer -> {})).c2sStrategy(SyncStrategy.NONE);
     }
 
     public static DataBindingBuilder<String> stringC2S(Consumer<String> setter) {
-        return string(Suppliers.nul(), setter).s2cStrategy(SyncStrategy.NONE);
+        return string((() -> null), setter).s2cStrategy(SyncStrategy.NONE);
     }
 
 }

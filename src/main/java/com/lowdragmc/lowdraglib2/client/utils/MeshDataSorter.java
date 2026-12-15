@@ -10,7 +10,7 @@ import java.nio.FloatBuffer;
 public class MeshDataSorter {
 
     @Nullable
-    public static MeshDataSortResult sortPrimitives(MeshData meshData, ByteBufferBuilder bufferBuilder, VertexSorting sorting) {
+    public static MeshDataSortResult sortPrimitives(BufferBuilder.RenderedBuffer meshData, BufferBuilder bufferBuilder, VertexSorting sorting) {
         var drawState = meshData.drawState();
         VertexFormat.Mode mode = drawState.mode();
         int verticesPerPrimitive = getVerticesPerPrimitive(mode);
@@ -31,26 +31,29 @@ public class MeshDataSorter {
         }
         
         MeshDataSortResult sortResult = new MeshDataSortResult(centroids, drawState.indexType(), mode);
-        ByteBufferBuilder.Result indexBuffer = sortResult.buildSortedIndexBuffer(bufferBuilder, sorting);
+        ByteBuffer indexBuffer = sortResult.buildSortedIndexBuffer(bufferBuilder, sorting);
         
         return new MeshDataSortResult(centroids, drawState.indexType(), mode, indexBuffer);
     }
     
     private static int getVerticesPerPrimitive(VertexFormat.Mode mode) {
         return switch (mode) {
-            case TRIANGLES, TRIANGLE_STRIP, TRIANGLE_FAN -> 3;
-            case QUADS -> 4;
-            case LINES, DEBUG_LINE_STRIP, DEBUG_LINES -> 2;
+            case TRIANGLES -> 3;
+            // LINES duplicates each endpoint for the line shader's triangle expansion.
+            case QUADS, LINES -> 4;
+            case DEBUG_LINES -> 2;
+            // Connected primitives cannot be reordered without changing their topology.
             default -> 0;
         };
     }
     
     private static Vector3f[] extractPrimitiveCentroids(ByteBuffer byteBuffer, int vertexCount,
                                                        VertexFormat format, VertexFormat.Mode mode) {
-        int positionOffset = format.getOffset(VertexFormatElement.POSITION);
-        if (positionOffset == -1) {
+        int positionIndex = format.getElements().indexOf(DefaultVertexFormat.ELEMENT_POSITION);
+        if (positionIndex < 0) {
             throw new IllegalArgumentException("Cannot identify primitive centers with no position element");
         }
+        int positionOffset = format.getOffset(positionIndex) / Float.BYTES;
         
         int verticesPerPrimitive = getVerticesPerPrimitive(mode);
         if (verticesPerPrimitive == 0 || vertexCount < verticesPerPrimitive) {
@@ -63,8 +66,8 @@ public class MeshDataSorter {
         
         return switch (mode) {
             case TRIANGLES -> extractTriangleCentroids(floatBuffer, primitiveCount, vertexSizeInFloats, positionOffset);
-            case QUADS -> extractQuadCentroids(floatBuffer, primitiveCount, vertexSizeInFloats, positionOffset);
-            case LINES, DEBUG_LINES -> extractLineCentroids(floatBuffer, primitiveCount, vertexSizeInFloats, positionOffset);
+            case QUADS, LINES -> extractQuadCentroids(floatBuffer, primitiveCount, vertexSizeInFloats, positionOffset);
+            case DEBUG_LINES -> extractLineCentroids(floatBuffer, primitiveCount, vertexSizeInFloats, positionOffset);
             default -> extractGenericCentroids(floatBuffer, primitiveCount, vertexSizeInFloats, positionOffset, verticesPerPrimitive);
         };
     }

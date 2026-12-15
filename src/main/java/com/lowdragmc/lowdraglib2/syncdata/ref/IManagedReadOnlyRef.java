@@ -5,7 +5,7 @@ import com.lowdragmc.lowdraglib2.syncdata.accessor.readonly.IManagedObjectAccess
 import com.lowdragmc.lowdraglib2.syncdata.field.ManagedKey;
 import com.lowdragmc.lowdraglib2.syncdata.var.ReadOnlyVar;
 import com.mojang.serialization.DynamicOps;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
 
 import java.util.*;
 
@@ -79,7 +79,7 @@ public class IManagedReadOnlyRef extends ReadOnlyRef<IManaged> {
     @Override
     public <T> void writeReadOnlyPersisted(DynamicOps<T> op, T payload) {
         var persistedFields = getManaged().getSyncStorage().getPersistedFields();
-        var map = op.getMap(payload).getOrThrow();
+        var map = op.getMap(payload).getOrThrow(false, message -> { throw new IllegalArgumentException(message); });
         for (IRef<?> persistedField : persistedFields) {
             var key = persistedField.getPersistedKey();
             var data = map.get(op.createString(key));
@@ -102,7 +102,7 @@ public class IManagedReadOnlyRef extends ReadOnlyRef<IManaged> {
     @Override
     public <T> void writeReadOnlySync(DynamicOps<T> op, T payload) {
         var syncedFields = getManaged().getSyncStorage().getSyncFields();
-        var list = op.getStream(payload).getOrThrow().toList();
+        var list = op.getStream(payload).getOrThrow(false, message -> { throw new IllegalArgumentException(message); }).toList();
         if (list.size() != syncedFields.length) {
             throw new IllegalArgumentException("Size of list does not match size of synced fields");
         }

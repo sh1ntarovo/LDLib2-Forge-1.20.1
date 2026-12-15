@@ -10,7 +10,7 @@ import lombok.Getter;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import com.lowdragmc.lowdraglib2.networking.compat.RegistryFriendlyByteBuf;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -111,7 +111,7 @@ public abstract class ReadOnlyManagedRef<TYPE> extends Ref<TYPE> {
             if (buffer.readBoolean()) {
                 field.set(null);
             } else {
-                var uid = buffer.readNbt(NbtAccounter.unlimitedHeap());
+                var uid = buffer.readAnyNbt(NbtAccounter.UNLIMITED);
                 var value = readRaw();
                 var managedVar = field.getManagedVar();
                 if (value == null || !managedVar.serializeUid(value).equals(uid)) {
@@ -142,7 +142,7 @@ public abstract class ReadOnlyManagedRef<TYPE> extends Ref<TYPE> {
             return op.mapBuilder()
                     .add("uid", NbtOps.INSTANCE.convertTo(op, field.getManagedVar().serializeUid(value)))
                     .add("payload", readReadOnlySync(op))
-                    .build(op.empty()).getOrThrow();
+                    .build(op.empty()).getOrThrow(false, message -> { throw new IllegalArgumentException(message); });
         } else {
             return readReadOnlySync(op);
         }
@@ -190,7 +190,7 @@ public abstract class ReadOnlyManagedRef<TYPE> extends Ref<TYPE> {
             return op.mapBuilder()
                     .add("uid", NbtOps.INSTANCE.convertTo(op, field.getManagedVar().serializeUid(value)))
                     .add("payload", readReadOnlyPersisted(op))
-                    .build(op.empty()).getOrThrow();
+                    .build(op.empty()).getOrThrow(false, message -> { throw new IllegalArgumentException(message); });
         } else {
             return readReadOnlyPersisted(op);
         }

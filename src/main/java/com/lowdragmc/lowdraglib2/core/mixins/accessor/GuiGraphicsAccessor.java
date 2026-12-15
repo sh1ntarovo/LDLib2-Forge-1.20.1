@@ -16,7 +16,7 @@ import java.util.List;
  * {@code TooltipComponent}. Every public overload has one or the other, never both.
  *
  * <p>{@code tooltipStack} comes with it because {@code renderTooltipInternal} reads the field for
- * NeoForge's tooltip events.
+ * Forge's tooltip events.
  */
 @Mixin(GuiGraphics.class)
 public interface GuiGraphicsAccessor {

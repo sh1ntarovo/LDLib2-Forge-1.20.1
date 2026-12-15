@@ -220,7 +220,9 @@ public class Blackboard extends BlackboardElement implements IGraphTool {
             lastClickTime = 0;
         });
         nodeUI.addEventListener(UIEvents.DRAG_ENTER, e -> {
-            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode(var dragged) && dragged != node) {
+            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode matchedDraggingUINode1 && matchedDraggingUINode1.node() != node) {
+            var dragged = matchedDraggingUINode1.node();
+
                 var mode = TreeList.isMouseOverNodeAbove(e) ? 0 : TreeList.isMouseOverNodeCenter(e) ? 1 : TreeList.isMouseOverNodeBelow(e) ? 2 : -1;
                 Style.importantPipeline(e.currentElement.getStyle(), s -> s.overlayTexture(TreeList.createDraggingOverlay(mode)));
             }
@@ -230,7 +232,9 @@ public class Blackboard extends BlackboardElement implements IGraphTool {
         }, true);
         nodeUI.addEventListener(UIEvents.DRAG_END, e -> {
             Style.importantPipeline(e.currentElement.getStyle(), s -> s.overlayTexture(IGuiTexture.EMPTY));
-            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode(var dragged) && graphView != null && graphView.graphView.isSelfOrChildHover()) {
+            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode matchedDraggingUINode2 && graphView != null && graphView.graphView.isSelfOrChildHover()) {
+            var dragged = matchedDraggingUINode2.node();
+
                 // drag into graph view
                 if (dragged.getKey() instanceof VariableDeclarationModelBase variableModel) {
                     onDragVariablesIntoGraph(e, List.of(variableModel));
@@ -238,7 +242,9 @@ public class Blackboard extends BlackboardElement implements IGraphTool {
             }
         });
         nodeUI.addEventListener(UIEvents.DRAG_UPDATE, e -> {
-            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode(var dragged) && dragged != node) {
+            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode matchedDraggingUINode3 && matchedDraggingUINode3.node() != node) {
+            var dragged = matchedDraggingUINode3.node();
+
                 var mode = TreeList.isMouseOverNodeAbove(e) ? 0 : TreeList.isMouseOverNodeCenter(e) ? 1 : TreeList.isMouseOverNodeBelow(e) ? 2 : -1;
                 Style.importantPipeline(e.currentElement.getStyle(), s -> s.overlayTexture(TreeList.createDraggingOverlay(mode)));
             } else {
@@ -247,7 +253,9 @@ public class Blackboard extends BlackboardElement implements IGraphTool {
         });
         nodeUI.addEventListener(UIEvents.DRAG_PERFORM, e -> {
             Style.importantPipeline(e.currentElement.getStyle(), s -> s.overlayTexture(IGuiTexture.EMPTY));
-            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode(var dragged) && dragged != node) {
+            if (e.dragHandler.getDraggingObject() instanceof DraggingUINode matchedDraggingUINode4 && matchedDraggingUINode4.node() != node) {
+            var dragged = matchedDraggingUINode4.node();
+
                 performGroupItemDrop(dragged, node, e);
             }
         });
@@ -334,7 +342,7 @@ public class Blackboard extends BlackboardElement implements IGraphTool {
         // was meant, the way Unreal asks for the same gesture. Everything else drops a getter, which
         // is what this always did — several at once, a drop onto a port, or a graph that only reads.
         if (variables.size() == 1 && e.target.getFirstAncestorOfType(PortElement.class) == null) {
-            var variable = variables.getFirst();
+            var variable = variables.get(0);
             NodeModelLibraryItem setter = graphView.getGraph() == null ? null
                     : graphView.getGraph().graphModel.createVariableSetterItem(variable);
             if (setter != null) {
@@ -440,7 +448,7 @@ public class Blackboard extends BlackboardElement implements IGraphTool {
         if (!supportedTypes.isEmpty()
                 && !typeHandle.isCustomTypeHandle()
                 && !supportedTypes.contains(typeHandle)) {
-            typeHandle = supportedTypes.getFirst();
+            typeHandle = supportedTypes.get(0);
         }
 
         graphView.dispatchCommand(new VariableDeclarationCommands.CreateGraphVariableDeclarationCommand(

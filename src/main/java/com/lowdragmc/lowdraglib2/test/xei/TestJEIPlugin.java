@@ -49,7 +49,7 @@ public class TestJEIPlugin {
         public TestRecipeCategory(IJeiHelpers helpers, RecipeType<T> recipeType,
                                   IModularUIProvider<T> uiProvider, String title, int width, int height) {
             super(uiProvider);
-            this.icon = helpers.getGuiHelper().createDrawableItemLike(TestItem.ITEM);
+            this.icon = helpers.getGuiHelper().createDrawableItemStack(new net.minecraft.world.item.ItemStack(TestItem.ITEM));
             this.recipeType = recipeType;
             this.title = Component.literal(title);
             this.width = width;

@@ -68,13 +68,10 @@ public abstract class AbstractContainerScreenMixin<T extends AbstractContainerMe
         }
     }
 
-    @Inject(method = "renderSlotHighlight(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/world/inventory/Slot;IIF)V", at = @At(value = "HEAD"), cancellable = true)
-    private void ldlib2$renderSlotHighlight(GuiGraphics guiGraphics, Slot slot, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
-        if (getMenu() instanceof IItemSlotHolderMenu menu) {
-            if (menu.isItemSlot(slot)) {
-                ci.cancel();
-            }
-        }
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "render",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/Slot;isHighlightable()Z"))
+    private boolean ldlib2$renderSlotHighlight(Slot slot, com.llamalad7.mixinextras.injector.wrapoperation.Operation<Boolean> original) {
+        return !(getMenu() instanceof IItemSlotHolderMenu menu && menu.isItemSlot(slot)) && original.call(slot);
     }
 
     @Inject(method = "renderSlot", at = @At(value = "HEAD"), cancellable = true)

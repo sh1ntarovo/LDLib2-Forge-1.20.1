@@ -11,8 +11,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.BasicStyle
 import com.lowdragmc.lowdraglib2.gui.ui.style.animation.StyleAnimationDsl
 import dev.vfyjxf.taffy.style.AlignItems
 import dev.vfyjxf.taffy.style.FlexDirection
-import org.apache.commons.lang3.function.Consumers
-import org.apache.commons.lang3.function.Suppliers
 import kotlin.reflect.KMutableProperty0
 
 /**
@@ -408,7 +406,7 @@ inline fun <reified T> bindingsS2C(
     noinline getter: () -> T,
     initialValue: T? = null,
 ): DataBindingBuilder<T> {
-    return DataBindingBuilder.create(getter, Consumers.nop())
+    return DataBindingBuilder.create(getter) { _: T -> }
         .syncType(T::class.java)
         .c2sStrategy(SyncStrategy.NONE)
         .initialValue(initialValue)
@@ -418,7 +416,10 @@ inline fun <reified T> bindingsC2S(
     noinline setter: (T) -> Unit,
     initialValue: T? = null,
 ): DataBindingBuilder<T> {
-    return DataBindingBuilder.create(Suppliers.nul<T>(), setter)
+    // Client-to-server bindings intentionally have no server-side getter.
+    @Suppress("UNCHECKED_CAST")
+    val emptyGetter = java.util.function.Supplier<Any?> { null } as java.util.function.Supplier<T>
+    return DataBindingBuilder.create(emptyGetter, setter)
         .syncType(T::class.java)
         .s2cStrategy(SyncStrategy.NONE)
         .initialValue(initialValue)

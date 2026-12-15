@@ -14,7 +14,6 @@ import com.mojang.blaze3d.font.SpaceProvider;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.font.FontOption;
 import net.minecraft.client.gui.font.FontSet;
 import net.minecraft.client.gui.font.providers.BitmapProvider;
 import net.minecraft.client.gui.font.providers.GlyphProviderDefinition;
@@ -25,8 +24,8 @@ import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -60,7 +59,7 @@ public class LDFontManager implements Function<ResourceLocation, FontSet>, Resou
     /**
      * The vanilla font holding the unicode fallback, appended to the end of every chain.
      */
-    public static final ResourceLocation UNIFONT = ResourceLocation.withDefaultNamespace("include/unifont");
+    public static final ResourceLocation UNIFONT = new ResourceLocation("include/unifont");
     private static final ResourceLocation ATLAS_NAME = LDLib2.id("font/sdf");
     private static final ResourceLocation RASTER_ATLAS_NAME = LDLib2.id("font/raster");
 
@@ -181,7 +180,7 @@ public class LDFontManager implements Function<ResourceLocation, FontSet>, Resou
     public void refreshVanillaFontOptions() {
         var options = Minecraft.getInstance().options;
         var uniform = options.forceUnicodeFont().get();
-        var japaneseVariants = options.japaneseGlyphVariants().get();
+        var japaneseVariants = false; // This option was introduced after Minecraft 1.20.1.
         if (uniform == builtWithUniform && japaneseVariants == builtWithJapaneseVariants) {
             return;
         }
@@ -255,10 +254,9 @@ public class LDFontManager implements Function<ResourceLocation, FontSet>, Resou
                     var root = JsonParser.parseReader(reader).getAsJsonObject();
                     for (var element : root.getAsJsonArray("providers")) {
                         var raw = element.getAsJsonObject();
-                        var conditional = GlyphProviderDefinition.Conditional.CODEC
-                                .parse(JsonOps.INSTANCE, raw)
-                                .getOrThrow();
-                        providers.add(new ProviderEntry(conditional.definition(), raw, conditional.filter()));
+                        var definition = GlyphProviderDefinition.CODEC.parse(JsonOps.INSTANCE, raw)
+                                .getOrThrow(false, error -> { throw new IllegalArgumentException(error); });
+                        providers.add(new ProviderEntry(definition, raw, FontOption.Filter.parse(raw)));
                     }
                 } catch (Exception e) {
                     LDLib2.LOGGER.warn("Unable to load font '{}' from resource pack '{}'",
@@ -274,7 +272,8 @@ public class LDFontManager implements Function<ResourceLocation, FontSet>, Resou
         builtWithUniform = options.contains(FontOption.UNIFORM);
         builtWithJapaneseVariants = options.contains(FontOption.JAPANESE_VARIANTS);
         var sources = new ArrayList<GlyphSource>();
-        collect(fontId, options, sources, new HashSet<>());
+        collect(options.contains(FontOption.UNIFORM) && fontId.equals(Minecraft.DEFAULT_FONT)
+                ? Minecraft.UNIFORM_FONT : fontId, options, sources, new HashSet<>());
         // requirement: never show a tofu box when the unicode font could render the codepoint
         collect(UNIFONT, options, sources, new HashSet<>());
         if (sources.isEmpty()) {
@@ -343,7 +342,7 @@ public class LDFontManager implements Function<ResourceLocation, FontSet>, Resou
         } else if (definition instanceof SpaceProvider.Definition space) {
             source = new SpaceSource(space.advances());
         } else {
-            var hexFile = ResourceLocation.parse(entry.raw().get("hex_file").getAsString());
+            var hexFile = new ResourceLocation(entry.raw().get("hex_file").getAsString());
             source = UnihexSdfSource.load(resourceManager, hexFile, UnihexSdfSource.parseOverrides(entry.raw()));
         }
         sourceCache.put(key, source);
@@ -355,9 +354,6 @@ public class LDFontManager implements Function<ResourceLocation, FontSet>, Resou
         var mcOptions = Minecraft.getInstance().options;
         if (mcOptions.forceUnicodeFont().get()) {
             options.add(FontOption.UNIFORM);
-        }
-        if (mcOptions.japaneseGlyphVariants().get()) {
-            options.add(FontOption.JAPANESE_VARIANTS);
         }
         return options;
     }

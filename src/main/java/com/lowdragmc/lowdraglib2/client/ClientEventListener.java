@@ -3,27 +3,20 @@ package com.lowdragmc.lowdraglib2.client;
 import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.Platform;
 import com.lowdragmc.lowdraglib2.client.font.LDFontManager;
-import com.lowdragmc.lowdraglib2.editor.resource.EditorResourceEvent;
-import com.lowdragmc.lowdraglib2.editor.resource.ResourceInstance;
-import com.lowdragmc.lowdraglib2.editor.resource.TexturesResource;
 import com.lowdragmc.lowdraglib2.gui.holder.IModularUIHolder;
-import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.utils.CursorOverlay;
-import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.MCSprites;
-import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.OreSprites;
-import com.lowdragmc.lowdraglib2.gui.ui.styletemplate.Sprites;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.commands.CommandSourceStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterClientCommandsEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RegisterClientCommandsEvent;
 import com.lowdragmc.lowdraglib2.client.font.LDFontStatsOverlay;
 import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 
 import java.util.List;
 
@@ -42,7 +35,8 @@ public class ClientEventListener {
      * based by nature. Both free textures, so both belong between frames rather than inside one.
      */
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
         LDFontManager.INSTANCE.refreshVanillaFontOptions();
         LDFontManager.INSTANCE.evictStaleRasterSizes();
     }
@@ -55,7 +49,7 @@ public class ClientEventListener {
     @SubscribeEvent
     public static void onScreenRendered(ScreenEvent.Render.Post event) {
         if (Platform.isDevEnv()) {
-            LDFontStatsOverlay.INSTANCE.render(event.getGuiGraphics(), Minecraft.getInstance().getTimer());
+            LDFontStatsOverlay.INSTANCE.render(event.getGuiGraphics(), event.getPartialTick());
         }
         // Only draws while something is driving the cursor from inside the process; see the class doc.
         CursorOverlay.render(event.getGuiGraphics(), event.getPartialTick());
@@ -80,14 +74,6 @@ public class ClientEventListener {
         }
     }
 
-    @SubscribeEvent
-    public static void onLoadBuiltinEditorResource(EditorResourceEvent.LoadBuiltin event) {
-        if (event.resourceInstance.resource == TexturesResource.INSTANCE) {
-            Sprites.init((ResourceInstance<IGuiTexture>) event.resourceInstance);
-            MCSprites.init((ResourceInstance<IGuiTexture>) event.resourceInstance);
-            OreSprites.init((ResourceInstance<IGuiTexture>) event.resourceInstance);
-        }
-    }
 //
 //    @SubscribeEvent
 //    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {

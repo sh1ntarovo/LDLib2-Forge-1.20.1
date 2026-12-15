@@ -43,7 +43,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
-import net.neoforged.neoforge.fluids.FluidStack;
+import net.minecraftforge.fluids.FluidStack;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -168,7 +168,7 @@ public class TestComponentExamples implements IScreenTest {
             layout.widthPercent(100);
             layout.height(THEME_SCROLLER_HEIGHT);
         });
-        container.addChildAt(scroller, container.getChildren().indexOf(toggles.getFirst()));
+        container.addChildAt(scroller, container.getChildren().indexOf(toggles.get(0)));
         for (var toggle : toggles) {
             container.removeChild(toggle);
             scroller.addScrollViewChild(toggle);

@@ -213,7 +213,7 @@
 //            return OperationResult.rejected("No target matched selector");
 //        }
 //
-//        var uiTarget = targets.getFirst();
+//        var uiTarget = targets.get(0);
 //        var element = findElementByTargetId(modularUI.ui.rootElement, uiTarget.targetId());
 //        if (element == null) {
 //            return OperationResult.rejected("Element not found: " + uiTarget.targetId());
@@ -267,7 +267,7 @@
 //            return OperationResult.rejected("No target matched selector");
 //        }
 //
-//        var uiTarget = targets.getFirst();
+//        var uiTarget = targets.get(0);
 //        var element = findElementByTargetId(modularUI.ui.rootElement, uiTarget.targetId());
 //        if (element == null) {
 //            return OperationResult.rejected("Element not found");

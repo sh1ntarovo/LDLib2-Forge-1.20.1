@@ -39,7 +39,7 @@ public class NgtOptionRemovesPortScenario implements UIScenario {
 
     private static final List<String> ERRORS = new CopyOnWriteArrayList<>();
     private static final AbstractAppender APPENDER = new AbstractAppender("ngt_option_removes_port", null, null,
-            true, Property.EMPTY_ARRAY) {
+            true, new Property[0]) {
         @Override
         public void append(LogEvent event) {
             // the graph view ticks on the render thread; an error from any other is not this scenario's

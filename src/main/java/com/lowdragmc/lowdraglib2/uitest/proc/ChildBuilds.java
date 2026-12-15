@@ -52,6 +52,8 @@ public final class ChildBuilds {
         // above already rely on - and a subproject has no business answering for them.
         command.add(":" + task);
         command.addAll(extraArgs);
+        // A nested Gradle invocation does not inherit the outer build's StartParameter.
+        if (Boolean.getBoolean("ldlib2.childBuild.offline")) command.add("--offline");
         command.add("--console=plain");
         var builder = new ProcessBuilder(command)
                 .directory(projectDir.toFile())

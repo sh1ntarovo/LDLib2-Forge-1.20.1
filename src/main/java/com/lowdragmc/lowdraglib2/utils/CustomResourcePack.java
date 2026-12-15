@@ -4,7 +4,7 @@ import com.google.common.base.Charsets;
 import net.minecraft.MethodsReturnNonnullByDefault;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.packs.PackLocationInfo;
+
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.PackSource;
@@ -28,7 +28,7 @@ public class CustomResourcePack extends PathPackResources {
     private final String namespace;
 
     public CustomResourcePack(File location, String namespace, PackType type) {
-        super(new PackLocationInfo(namespace, Component.literal(namespace), PackSource.DEFAULT, Optional.empty()), location.toPath());
+        super(namespace, location.toPath(), false);
         this.namespace = namespace;
         this.type = type;
     }

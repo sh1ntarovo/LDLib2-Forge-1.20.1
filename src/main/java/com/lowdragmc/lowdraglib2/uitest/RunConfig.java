@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
  * The run's configuration, read from system properties set by the Gradle {@code runClient} task.
  *
  * <p>System properties rather than program arguments, because Minecraft's own argument parser owns
- * the command line and rejects what it does not know — the same reason NeoForge passes
- * {@code neoforge.enabledGameTestNamespaces} this way.
+ * the command line and rejects what it does not know — the same reason Forge passes
+ * {@code forge.enabledGameTestNamespaces} this way.
  */
 public final class RunConfig {
 

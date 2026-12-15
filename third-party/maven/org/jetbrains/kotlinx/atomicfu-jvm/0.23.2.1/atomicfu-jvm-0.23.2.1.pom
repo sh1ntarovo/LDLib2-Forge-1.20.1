@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.jetbrains.kotlinx</groupId>
+  <artifactId>atomicfu-jvm</artifactId>
+  <version>0.23.2.1</version>
+  <name>AtomicFU - local Forge KFF automatic-module backport</name>
+  <description>Unmodified AtomicFU 0.23.2 classes with its module descriptor replaced by Automatic-Module-Name.</description>
+  <url>https://github.com/Kotlin/kotlinx.atomicfu</url>
+  <licenses><license><name>Apache License, Version 2.0</name><url>https://www.apache.org/licenses/LICENSE-2.0.txt</url><distribution>repo</distribution></license></licenses>
+  <developers><developer><id>JetBrains</id><name>JetBrains Team</name></developer></developers>
+  <dependencies><dependency><groupId>org.jetbrains.kotlin</groupId><artifactId>kotlin-stdlib</artifactId><version>1.9.21</version><scope>runtime</scope></dependency></dependencies>
+</project>

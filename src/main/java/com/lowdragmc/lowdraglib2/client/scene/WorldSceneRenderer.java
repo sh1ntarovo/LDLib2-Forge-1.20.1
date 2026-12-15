@@ -3,6 +3,7 @@ package com.lowdragmc.lowdraglib2.client.scene;
 import com.lowdragmc.lowdraglib2.client.RenderTargetScope;
 import com.lowdragmc.lowdraglib2.client.shader.management.ShaderManager;
 import com.lowdragmc.lowdraglib2.client.utils.glu.Project;
+import com.lowdragmc.lowdraglib2.client.utils.OwnedBufferBuilder;
 import com.lowdragmc.lowdraglib2.math.Position;
 import com.lowdragmc.lowdraglib2.math.PositionedRect;
 import com.lowdragmc.lowdraglib2.math.Size;
@@ -15,8 +16,8 @@ import lombok.Setter;
 import lombok.experimental.Accessors;
 import net.minecraft.client.gui.screens.LoadingOverlay;
 import net.minecraft.client.particle.ParticleRenderType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
@@ -230,8 +231,9 @@ public abstract class WorldSceneRenderer {
         final RandomSource randomSource = RandomSource.createNewThreadLocalInstance();
         // block phase
         int layerIndex = 0;
-        @Nullable ByteBufferBuilder currentByteBuffer;
-        @Nullable BufferBuilder currentBuffer;
+        @Nullable OwnedBufferBuilder currentBuffer;
+        // Hooks may cancel this cursor while renderSingleBlock still writes to its buffer.
+        boolean active;
         int entryIndex = 0;
         @Nullable Iterator<BlockPos> blockIter;
         // tile-entity scan phase
@@ -243,6 +245,12 @@ public abstract class WorldSceneRenderer {
         SyncCompileState(List<RenderType> layers, List<RenderedBlocksEntry> entries) {
             this.layers = layers;
             this.entries = entries;
+        }
+
+        void closeBuffer() {
+            var buffer = currentBuffer;
+            currentBuffer = null;
+            if (buffer != null) buffer.close();
         }
     }
 
@@ -302,10 +310,11 @@ public abstract class WorldSceneRenderer {
                 Thread.currentThread().interrupt();
             }
         }
-        if (syncCompileState != null && syncCompileState.currentByteBuffer != null) {
-            syncCompileState.currentByteBuffer.close();
-        }
+        // Detach first so a reentrant hook stops this cursor after its current block. Its buffer
+        // must stay alive until renderSingleBlock returns; the active tick's finally frees it.
+        var s = syncCompileState;
         syncCompileState = null;
+        if (s != null && !s.active) s.closeBuffer();
     }
 
     public WorldSceneRenderer addRenderedBlocks(Collection<BlockPos> blocks, @Nullable ISceneBlockRenderHook renderHook) {
@@ -490,7 +499,7 @@ public abstract class WorldSceneRenderer {
         if (Float.isFinite(aspectRatio) && aspectRatio > 0) {
             this.lastAspectRatio = aspectRatio;
         }
-        camera.setup(world, cameraEntity, false, false, mc.getTimer().getGameTimeDeltaPartialTick(false));
+        camera.setup(world, cameraEntity, false, false, mc.getFrameTime());
         if (ortho) {
             RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(minX, maxX, minY / aspectRatio, maxY / aspectRatio, minZ, maxZ), VertexSorting.byDistance(camera.getPosition().toVector3f()));
         } else {
@@ -498,10 +507,10 @@ public abstract class WorldSceneRenderer {
         }
 
         //setup model view matrix
-        Matrix4fStack posesStack = RenderSystem.getModelViewStack();
-        posesStack.pushMatrix();
-        posesStack.identity();
-        posesStack.lookAt(eyePos.x(), eyePos.y(), eyePos.z(), lookAt.x(), lookAt.y(), lookAt.z(), worldUp.x(), worldUp.y(), worldUp.z());
+        PoseStack posesStack = RenderSystem.getModelViewStack();
+        posesStack.pushPose();
+        posesStack.setIdentity();
+        posesStack.last().pose().lookAt(eyePos.x(), eyePos.y(), eyePos.z(), lookAt.x(), lookAt.y(), lookAt.z(), worldUp.x(), worldUp.y(), worldUp.z());
         RenderSystem.applyModelViewMatrix();
 
         RenderSystem.activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
@@ -528,8 +537,8 @@ public abstract class WorldSceneRenderer {
         RenderSystem.restoreProjectionMatrix();
 
         //reset modelview matrix
-        Matrix4fStack posesStack = RenderSystem.getModelViewStack();
-        posesStack.popMatrix();
+        PoseStack posesStack = RenderSystem.getModelViewStack();
+        posesStack.popPose();
         RenderSystem.applyModelViewMatrix();
 
 //        RenderSystem.depthMask(false);
@@ -545,7 +554,7 @@ public abstract class WorldSceneRenderer {
 
         Minecraft mc = Minecraft.getInstance();
 
-        float particleTicks = mc.getTimer().getGameTimeDeltaPartialTick(false);
+        float particleTicks = mc.getFrameTime();
         var buffers = mc.renderBuffers().bufferSource();
         if (useCache) {
             renderCacheBuffer(mc, buffers, particleTicks);
@@ -572,7 +581,7 @@ public abstract class WorldSceneRenderer {
                             poseStack.pushPose();
                             poseStack.setIdentity();
                             poseStack.translate(cameraEntity.getX(), cameraEntity.getY(), cameraEntity.getZ());
-                            particleManager.render(poseStack, camera, particleTicks, type -> !type.isTranslucent());
+                            particleManager.render(poseStack, camera, particleTicks, type -> !ParticleManager.isTranslucent(type));
                             poseStack.popPose();
                         }
                     }
@@ -609,7 +618,7 @@ public abstract class WorldSceneRenderer {
             @Nonnull PoseStack poseStack = new PoseStack();
             poseStack.setIdentity();
             poseStack.translate(cameraEntity.getX(), cameraEntity.getY(), cameraEntity.getZ());
-            particleManager.render(poseStack, camera, particleTicks, ParticleRenderType::isTranslucent);
+            particleManager.render(poseStack, camera, particleTicks, ParticleManager::isTranslucent);
         }
 
         if (afterWorldRender != null) {
@@ -646,7 +655,8 @@ public abstract class WorldSceneRenderer {
         if (syncCompile && cacheState.get() == CacheState.COMPILING && syncCompileState != null) {
             tickSyncCompile(mc);
         }
-        renderUploadedBuffers(mc, buffers, particleTicks, layers);
+        // A render hook can close the scene during the synchronous compile above.
+        if (vertexBuffers != null) renderUploadedBuffers(mc, buffers, particleTicks, layers);
     }
 
     private void startAsyncCompile(Minecraft mc, List<RenderType> layers) {
@@ -665,46 +675,52 @@ public abstract class WorldSceneRenderer {
                 PoseStack matrixstack = new PoseStack();
                 for (int i = 0; i < layers.size(); i++) {
                     RenderType layer = layers.get(i);
-                    // native memory the GC never frees: closed here, or by the upload it is handed to
-                    var byteBuffer = new ByteBufferBuilder(layer.bufferSize());
-                    var handedToUpload = false;
+                    OwnedBufferBuilder buffer = new OwnedBufferBuilder(layer.bufferSize());
+                    BufferBuilder.RenderedBuffer data = null;
+                    boolean handedToUpload = false;
                     try {
-                        BufferBuilder buffer = new BufferBuilder(byteBuffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+                        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
                         for (var entry : entries) {
                             var wrapper = new VertexConsumerWrapper(buffer);
                             for (BlockPos pos : entry.snapshot()) {
-                                // per block: a layer of a large scene, or any under a shader pack, outlasts the cancel's wait
                                 if (isCompileCancelled()) return;
-                                renderSingleBlock(matrixstack, blockrendererdispatcher, layer, wrapper, pos, entry.hook(), randomSource, 0);
-                                if (maxProgress > 0) {
-                                    progress++;
-                                }
+                                renderSingleBlock(matrixstack, blockrendererdispatcher, layer, wrapper,
+                                        pos, entry.hook(), randomSource, 0);
+                                if (maxProgress > 0) progress++;
                             }
                         }
-                        MeshData data = buffer.build();
+                        data = buffer.endOrDiscardIfEmpty();
                         if (isCompileCancelled()) return;
                         usingMarks[i] = data != null;
                         if (data == null) continue;
 
                         var vertexBuffer = buffers[i];
-                        Runnable toUpload = () -> {
+                        var uploadData = data;
+                        RenderSystem.recordRenderCall(() -> {
                             try {
                                 if (!vertexBuffer.isInvalid()) {
                                     vertexBuffer.bind();
-                                    vertexBuffer.upload(data);
-                                    VertexBuffer.unbind();
+                                    try {
+                                        // 1.20 VertexBuffer.upload releases the RenderedBuffer itself.
+                                        vertexBuffer.upload(uploadData);
+                                    } finally {
+                                        VertexBuffer.unbind();
+                                    }
+                                } else {
+                                    uploadData.release();
                                 }
                             } finally {
-                                byteBuffer.close();
+                                buffer.close();
                             }
-                        };
-                        CompletableFuture.runAsync(toUpload, runnable -> {
-                            RenderSystem.recordRenderCall(runnable::run);
                         });
                         handedToUpload = true;
                     } finally {
                         if (!handedToUpload) {
-                            byteBuffer.close();
+                            try {
+                                if (data != null) data.release();
+                            } finally {
+                                buffer.close();
+                            }
                         }
                     }
                 }
@@ -757,16 +773,18 @@ public abstract class WorldSceneRenderer {
      */
     private void tickSyncCompile(Minecraft mc) {
         var s = syncCompileState;
-        if (s == null) return;
+        if (s == null || s.active) return;
         long deadline = System.nanoTime() + syncCompileTimeBudgetNanos;
         BlockRenderDispatcher bsr = mc.getBlockRenderer();
-        ModelBlockRenderer.enableCaching();
+        s.active = true;
         try {
+            ModelBlockRenderer.enableCaching();
             int processed = 0;
             while (processed < syncCompileMaxBlocksPerFrame) {
                 boolean advanced;
                 if (!s.tilePhase) {
                     advanced = stepSyncBlockPhase(s, bsr);
+                    if (syncCompileState != s) return;
                     if (!advanced) {
                         // block phase fully done; switch to tile-entity scan
                         s.tilePhase = true;
@@ -774,6 +792,7 @@ public abstract class WorldSceneRenderer {
                     }
                 } else {
                     advanced = stepSyncTilePhase(s, mc);
+                    if (syncCompileState != s) return;
                     if (!advanced) {
                         // tile phase fully done — compile complete
                         tileEntities = s.collectedTiles;
@@ -786,8 +805,20 @@ public abstract class WorldSceneRenderer {
                 processed++;
                 if (System.nanoTime() >= deadline) break;
             }
+        } catch (RuntimeException | Error failure) {
+            // A failing model/hook must not strand a native allocation or overwrite a replacement.
+            if (syncCompileState == s) {
+                syncCompileState = null;
+                cacheState.set(CacheState.NEED);
+            }
+            throw failure;
         } finally {
-            ModelBlockRenderer.clearCache();
+            s.active = false;
+            try {
+                if (syncCompileState != s) s.closeBuffer();
+            } finally {
+                ModelBlockRenderer.clearCache();
+            }
         }
     }
 
@@ -799,8 +830,8 @@ public abstract class WorldSceneRenderer {
         while (s.layerIndex < s.layers.size()) {
             RenderType layer = s.layers.get(s.layerIndex);
             if (s.currentBuffer == null) {
-                s.currentByteBuffer = new ByteBufferBuilder(layer.bufferSize());
-                s.currentBuffer = new BufferBuilder(s.currentByteBuffer, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+                s.currentBuffer = new OwnedBufferBuilder(layer.bufferSize());
+                s.currentBuffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
                 s.entryIndex = 0;
                 s.blockIter = null;
             }
@@ -812,6 +843,7 @@ public abstract class WorldSceneRenderer {
                 if (s.blockIter.hasNext()) {
                     BlockPos pos = s.blockIter.next();
                     renderSingleBlock(s.matrixStack, bsr, layer, new VertexConsumerWrapper(s.currentBuffer), pos, entry.hook(), s.randomSource, 0);
+                    if (syncCompileState != s) return true;
                     if (maxProgress > 0) progress++;
                     return true;
                 }
@@ -822,9 +854,7 @@ public abstract class WorldSceneRenderer {
             try {
                 finalizeSyncLayer(s);
             } finally {
-                s.currentByteBuffer.close();
-                s.currentByteBuffer = null;
-                s.currentBuffer = null;
+                s.closeBuffer();
             }
             s.layerIndex++;
         }
@@ -855,7 +885,7 @@ public abstract class WorldSceneRenderer {
     private void finalizeSyncLayer(SyncCompileState s) {
         if (s.currentBuffer == null) return;
         int idx = s.layerIndex;
-        MeshData data = s.currentBuffer.build();
+        BufferBuilder.RenderedBuffer data = s.currentBuffer.endOrDiscardIfEmpty();
         if (data == null) {
             vertexBuffersUsingMark[idx] = false;
             return;
@@ -864,10 +894,13 @@ public abstract class WorldSceneRenderer {
         VertexBuffer vb = vertexBuffers[idx];
         if (vb != null && !vb.isInvalid()) {
             vb.bind();
-            vb.upload(data);
-            VertexBuffer.unbind();
+            try {
+                vb.upload(data);
+            } finally {
+                VertexBuffer.unbind();
+            }
         } else {
-            data.close();
+            data.release();
         }
     }
 
@@ -888,7 +921,7 @@ public abstract class WorldSceneRenderer {
                     poseStack.pushPose();
                     poseStack.setIdentity();
                     poseStack.translate(cameraEntity.getX(), cameraEntity.getY(), cameraEntity.getZ());
-                    particleManager.render(poseStack, camera, particleTicks, type -> !type.isTranslucent());
+                    particleManager.render(poseStack, camera, particleTicks, type -> !ParticleManager.isTranslucent(type));
                     poseStack.popPose();
                 }
             }
@@ -986,7 +1019,8 @@ public abstract class WorldSceneRenderer {
 
         if (block != Blocks.AIR && state.getRenderShape() != INVISIBLE) {
             var model = brd.getBlockModel(state);
-            var modelData = world.getModelData(pos);
+            var blockEntity = world.getBlockEntity(pos);
+            var modelData = blockEntity == null ? net.minecraftforge.client.model.data.ModelData.EMPTY : blockEntity.getModelData();
             modelData = model.getModelData(world, pos, state, modelData);
             randomSource.setSeed(state.getSeed(pos));
             modelData = model.getModelData(world, pos, state, modelData);
@@ -1241,33 +1275,47 @@ public abstract class WorldSceneRenderer {
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            return builder.addVertex(x + offsetX, y + offsetY, z + offsetZ);
+        public VertexConsumer vertex(double x, double y, double z) {
+            builder.vertex(x + offsetX, y + offsetY, z + offsetZ);
+            return this;
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            return builder.setColor((int) (red * r), (int) (green * g), (int) (blue * b), (int) (alpha * a));
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            builder.color((int) (red * r), (int) (green * g), (int) (blue * b), (int) (alpha * a));
+            return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            return builder.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            builder.uv(u, v);
+            return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            return builder.setUv1(u, u);
+        public VertexConsumer overlayCoords(int u, int v) {
+            builder.overlayCoords(u, v);
+            return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            return builder.setUv2(u, u);
+        public VertexConsumer uv2(int u, int v) {
+            builder.uv2(u, v);
+            return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            return builder.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            builder.normal(x, y, z);
+            return this;
         }
+        @Override
+        public void endVertex() { builder.endVertex(); }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) { builder.defaultColor(red, green, blue, alpha); }
+
+        @Override
+        public void unsetDefaultColor() { builder.unsetDefaultColor(); }
     }
 }

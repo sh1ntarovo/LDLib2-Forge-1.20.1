@@ -1,4 +1,4 @@
-// LDLib2 in-client UI test harness - Gradle wiring.
+// LDLib2 in-client UI test harness - Forge 1.20.1 / ModDevGradle legacyForge wiring.
 //
 // Copy this file into your mod and add, after your `runs { }` block:
 //
@@ -13,6 +13,8 @@
 
 // A captured local, not an ext property: inside a run/task closure `ext` resolves to the closure's
 // delegate rather than the project, so ldTestOutDir would not be visible where it is needed.
+def ldRuns = extensions.getByName('legacyForge').runs
+
 def ldTestOutDir = layout.buildDirectory.dir('ldlib2-uitest').get().asFile.absolutePath
 // Recordings get a directory of their own: a test run wipes ldlib2-uitest, and must not take videos with it.
 def ldRecordOutDir = layout.buildDirectory.dir('ldlib2-recordings').get().asFile.absolutePath
@@ -24,7 +26,7 @@ def ldRecordOutDir = layout.buildDirectory.dir('ldlib2-recordings').get().asFile
 // box that cannot show one window cannot show a shard's or a multi-process client's either. The
 // property is inert in a run that has no UI test runner in it.
 //
-// Keyed by task name because that is all the hook below has to go on; NeoGradle derives a run's task
+// Keyed by task name because that is all the hook below has to go on; ModDevGradle derives a run's task
 // name from the run's name, so this map is how a task finds its own working directory.
 def ldHeadlessRunDirs = [:]
 
@@ -110,9 +112,9 @@ if (project.hasProperty('ldTestHeadless')) {
             : "LDLib2 UI test: headless with no display — disabling FML's early window. ⚠️ The client "
                     + "then runs on Minecraft's own GL 3.2 core context, where GL 3.3 entry points "
                     + "(instanced rendering) are absent.")
-    runs.configureEach { run ->
+    ldRuns.configureEach { run ->
         run.systemProperty 'ldlib2.uitest.headless', 'true'
-        ldHeadlessRunDirs['run' + run.name.capitalize()] = run.workingDirectory
+        ldHeadlessRunDirs['run' + run.name.capitalize()] = run.gameDirectory
     }
 }
 
@@ -138,7 +140,7 @@ def ldConfigureHarnessRun = { run, outDir ->
 // On every client run, so /ldlib2_autotest record works from a plain runClient too: where recordings go,
 // and how they are encoded. Inert unless something records. Needs ffmpeg on PATH or
 // -PldRecordFfmpeg=<path>; codec "auto" picks h264_nvenc where it works.
-runs.matching { it.name == 'client' }.configureEach { run ->
+ldRuns.matching { it.name == 'client' }.configureEach { run ->
     run.systemProperty 'ldlib2.uitest.recordingsOut', ldRecordOutDir
     run.systemProperty 'ldlib2.uitest.recordFps', project.findProperty('ldRecordFps') ?: '60'
     run.systemProperty 'ldlib2.uitest.recordFfmpeg', project.findProperty('ldRecordFfmpeg') ?: ''
@@ -148,9 +150,9 @@ runs.matching { it.name == 'client' }.configureEach { run ->
 
 if (project.hasProperty('ldTest')) {
     // matching{}.configureEach{} rather than runs { client { } }: from a separate script the latter
-    // *creates* a run called client instead of configuring the existing one, and NeoGradle then
+    // *creates* a run called client instead of configuring the existing one, and ModDevGradle then
     // rejects it for having no run type.
-    runs.matching { it.name == 'client' }.configureEach { run ->
+    ldRuns.matching { it.name == 'client' }.configureEach { run ->
         run.systemProperty 'ldlib2.uitest.run', project.property('ldTest')
         run.systemProperty 'ldlib2.uitest.exclude', project.findProperty('ldTestExclude') ?: ''
         ldConfigureHarnessRun(run, ldTestOutDir)
@@ -160,7 +162,7 @@ if (project.hasProperty('ldTest')) {
 // -PldRecord=<selection>: run UIRecordings (a registry of their own, never selected by -PldTest) and
 // encode their takes to build/ldlib2-recordings/<recording>/. A bare -PldRecord means all of them.
 if (project.hasProperty('ldRecord')) {
-    runs.matching { it.name == 'client' }.configureEach { run ->
+    ldRuns.matching { it.name == 'client' }.configureEach { run ->
         def selection = project.property('ldRecord').toString().trim()
         run.systemProperty 'ldlib2.uitest.recordings', selection.isEmpty() ? 'all' : selection
         run.systemProperty 'ldlib2.uitest.exclude', project.findProperty('ldTestExclude') ?: ''
@@ -206,7 +208,7 @@ tasks.register('verifyUiTest') {
     }
 }
 
-// NeoGradle creates the run tasks after this script is evaluated, so runClient cannot be looked up
+// ModDevGradle creates the run tasks after this script is evaluated, so runClient cannot be looked up
 // by name here - match it lazily instead.
 def ldTestOutDirFile = file(ldTestOutDir)
 
@@ -277,7 +279,7 @@ tasks.configureEach { task ->
     // dialog nobody is there to dismiss, so the run hangs rather than fails. Minecraft's own Window
     // handles a null monitor, so skipping the early window is all that is needed.
     //
-    // A config file rather than a system property because NeoForge moved this setting into FMLConfig,
+    // A config file rather than a system property because Forge stores this setting in FMLConfig,
     // which has no property override. That file is shared with ordinary interactive runs, which is
     // why ldlib2RestoreEarlyWindow puts it back: leaving it off would silently cost every later
     // `runClient` its loading window, and the setting also gates the GL features FML sets up.

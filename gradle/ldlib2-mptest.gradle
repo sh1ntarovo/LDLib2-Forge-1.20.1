@@ -1,4 +1,4 @@
-// LDLib2 multi-process test harness - Gradle wiring.
+// LDLib2 multi-process test harness - Forge 1.20.1 / ModDevGradle legacyForge wiring.
 //
 // Copy this file into your mod next to ldlib2-uitest.gradle and add, after your `runs { }` block:
 //
@@ -13,37 +13,33 @@
 // The child runs are inert when launched by hand: without -PldMpHub they are an ordinary dedicated
 // server / client with their own runs/<name> directories.
 
+def ldMpRuns = extensions.getByName('legacyForge').runs
+
 def ldMpOutDir = layout.buildDirectory.dir('ldlib2-mptest').get().asFile.absolutePath
 def ldMpHub = (project.findProperty('ldMpHub') ?: '').toString()
 
-// Explicit runType, because a run created from a separate script cannot borrow a type from its
-// name the way `runs { client { } }` in build.gradle does. Working directories default to
-// runs/<name>, which is exactly the per-process isolation the harness needs (notably, two clients
-// must not share a latest.log on Windows).
+// Each ModDevGradle run declares its type and isolated gameDirectory explicitly. The plugin
+// defaults every run to run/, which would let clients delete each other's test worlds and
+// contend for latest.log on Windows.
 //
 // Adding a role beyond A/B: copy an mpClient block as mpClient<Role>, keep the pattern intact -
 // the task must be named runMpClient<Role> (the orchestrator derives it from the role), and the
 // username must be LDTest<Role> (ServerContext.player(role) resolves via MPRoles.usernameFor).
-runs {
-    mpServer {
-        runType 'server'
-        programArgument '--nogui'
-        systemProperty 'ldlib2.mptest.role', 'server'
-        systemProperty 'ldlib2.mptest.out', "$ldMpOutDir/server"
-        systemProperty 'ldlib2.mptest.hub', ldMpHub
-    }
-    mpClientA {
-        runType 'client'
-        programArguments '--username', 'LDTestA'
-        systemProperty 'ldlib2.mptest.role', 'A'
-        systemProperty 'ldlib2.mptest.out', "$ldMpOutDir/clientA"
-        systemProperty 'ldlib2.mptest.hub', ldMpHub
-    }
-    mpClientB {
-        runType 'client'
-        programArguments '--username', 'LDTestB'
-        systemProperty 'ldlib2.mptest.role', 'B'
-        systemProperty 'ldlib2.mptest.out', "$ldMpOutDir/clientB"
+ldMpRuns.create('mpServer') {
+    server()
+    gameDirectory = project.layout.projectDirectory.dir('runs/mpServer')
+    programArgument '--nogui'
+    systemProperty 'ldlib2.mptest.role', 'server'
+    systemProperty 'ldlib2.mptest.out', "$ldMpOutDir/server"
+    systemProperty 'ldlib2.mptest.hub', ldMpHub
+}
+['A', 'B'].each { role ->
+    ldMpRuns.create("mpClient$role") {
+        client()
+        gameDirectory = project.layout.projectDirectory.dir("runs/mpClient$role")
+        programArguments.addAll '--username', "LDTest$role".toString()
+        systemProperty 'ldlib2.mptest.role', role
+        systemProperty 'ldlib2.mptest.out', "$ldMpOutDir/client$role"
         systemProperty 'ldlib2.mptest.hub', ldMpHub
     }
 }
@@ -65,8 +61,12 @@ tasks.register('runMpTest', JavaExec) {
     classpath = files(sourceSets.main.output,
             configurations.runtimeClasspath.filter {
                 it.name.contains('gson') || it.name.startsWith('ldlib2')
+            },
+            sourceSets.main.compileClasspath.filter {
+                it.name.contains('gson') || it.name.startsWith('ldlib2')
             })
     mainClass = 'com.lowdragmc.lowdraglib2.uitest.mp.MPTestOrchestrator'
+    systemProperty 'ldlib2.childBuild.offline', gradle.startParameter.offline.toString()
     args '--projectDir', project.projectDir.absolutePath,
             '--out', ldMpOutDir,
             '--selection', (project.findProperty('ldMpTest') ?: 'all').toString(),

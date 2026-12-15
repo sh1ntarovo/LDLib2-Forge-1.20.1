@@ -17,8 +17,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.vfyjxf.taffy.style.AlignItems;
 import lombok.Getter;
 import net.minecraft.client.renderer.RenderType;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.block.model.BakedQuad;
@@ -32,9 +32,8 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.ChunkRenderTypeSet;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import net.neoforged.neoforge.common.util.TriState;
+import net.minecraftforge.client.ChunkRenderTypeSet;
+import net.minecraftforge.client.model.data.ModelData;
 
 import javax.annotation.Nonnull;
 import org.jetbrains.annotations.Nullable;
@@ -66,7 +65,7 @@ public class IModelRenderer implements IRenderer {
     protected volatile Map<ModelStateCacheKey, BakedModel> modelCaches;
 
     protected IModelRenderer() {
-        this(ResourceLocation.withDefaultNamespace("block/furnace"));
+        this(new ResourceLocation("block/furnace"));
     }
 
     public IModelRenderer(ResourceLocation modelLocation) {
@@ -116,7 +115,7 @@ public class IModelRenderer implements IRenderer {
             synchronized (this) {
                 if (!unbakedModelInitialized) {
                     // fast path: models registered through the RegisterAdditional pipeline
-                    var model = ModelFactory.getTopLevelModel(ModelResourceLocation.standalone(modelLocation));
+                    var model = ModelFactory.getTopLevelModel(modelLocation);
                     if (model == null) {
                         // renderer created after the initial reload: dynamically load & resolve
                         // the model under the bakery lock (see ModelFactory#loadUnbakedModelDynamically)
@@ -132,7 +131,7 @@ public class IModelRenderer implements IRenderer {
 
     @OnlyIn(Dist.CLIENT)
     protected boolean isTopLevelModelMissing() {
-        return ModelFactory.getTopLevelModel(ModelResourceLocation.standalone(modelLocation)) == null;
+        return ModelFactory.getTopLevelModel(modelLocation) == null;
     }
 
     @Override
@@ -165,16 +164,16 @@ public class IModelRenderer implements IRenderer {
 
     @Override
     @OnlyIn(Dist.CLIENT)
-    public TriState useAO() {
+    public boolean useAO() {
         var model = getItemBakedModel();
         if (model != null) {
-            return model.useAmbientOcclusion() ? TriState.DEFAULT : TriState.FALSE;
+            return model.useAmbientOcclusion() ? true : false;
         }
-        return TriState.FALSE;
+        return false;
     }
 
     @Override
-    public TriState useAO(BlockState state, ModelData modelData, RenderType renderType) {
+    public boolean useAO(BlockState state, ModelData modelData, RenderType renderType) {
         return IRenderer.super.useAO(state, modelData, renderType);
     }
 
@@ -205,7 +204,7 @@ public class IModelRenderer implements IRenderer {
                         itemModel = model.bake(
                                 ModelFactory.getModelBaker(),
                                 this::materialMapping,
-                                BlockModelRotation.X0_Y0);
+                                BlockModelRotation.X0_Y0, modelLocation);
                     }
                     itemModelInitialized = true;
                 }
@@ -240,7 +239,7 @@ public class IModelRenderer implements IRenderer {
         return model.bake(
                 ModelFactory.getModelBaker(),
                 this::materialMapping,
-                modelState);
+                modelState, modelLocation);
     }
 
 
@@ -251,8 +250,8 @@ public class IModelRenderer implements IRenderer {
     
     @Override
     @OnlyIn(Dist.CLIENT)
-    public void onAdditionalModel(Consumer<ModelResourceLocation> registry) {
-        registry.accept(ModelResourceLocation.standalone(modelLocation));
+    public void onAdditionalModel(Consumer<ResourceLocation> registry) {
+        registry.accept(modelLocation);
         clearCache();
     }
 
@@ -380,7 +379,7 @@ public class IModelRenderer implements IRenderer {
         var location = modId + ":" + modelPath.substring(0, modelPath.length() - 5); // remove ".json" suffix
 
         if (LDLib2.isValidResourceLocation(location)) {
-            return ResourceLocation.parse(location);
+            return new ResourceLocation(location);
         }
         return null;
     }

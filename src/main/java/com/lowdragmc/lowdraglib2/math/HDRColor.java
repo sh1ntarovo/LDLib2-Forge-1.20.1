@@ -5,7 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import lombok.Getter;
-import net.minecraft.network.codec.StreamCodec;
+import com.lowdragmc.lowdraglib2.networking.compat.StreamCodec;
 import net.minecraft.util.ExtraCodecs;
 import org.joml.Vector4f;
 
@@ -36,12 +36,12 @@ public class HDRColor {
      * {@code @ConfigHDR Vector4f} shape (a bare 4-float list whose {@code w} was the intensity and
      * which could not express alpha). Always <b>writes</b> the current shape.
      */
-    public static final Codec<HDRColor> CODEC = Codec.withAlternative(
+    public static final Codec<HDRColor> CODEC = com.lowdragmc.lowdraglib2.utils.LDLibExtraCodecs.withAlternative(
             RecordCodecBuilder.create(instance -> instance.group(
-                    ExtraCodecs.VECTOR4F.fieldOf("color").forGetter(HDRColor::toRawVector4f),
+                    com.lowdragmc.lowdraglib2.networking.compat.MinecraftCodecs.VECTOR4F.fieldOf("color").forGetter(HDRColor::toRawVector4f),
                     Codec.FLOAT.optionalFieldOf("intensity", 1f).forGetter(HDRColor::getIntensity)
             ).apply(instance, HDRColor::new)),
-            ExtraCodecs.VECTOR4F,
+            com.lowdragmc.lowdraglib2.networking.compat.MinecraftCodecs.VECTOR4F,
             legacy -> new HDRColor(legacy.x, legacy.y, legacy.z, 1f, legacy.w));
 
     public static final StreamCodec<ByteBuf, HDRColor> STREAM_CODEC = StreamCodec.of(
@@ -177,7 +177,7 @@ public class HDRColor {
     }
 
     private static int round255(float value) {
-        return Math.clamp(Math.round(value * 255f), 0, 255);
+        return Math.max(0, Math.min(255, Math.round(value * 255f)));
     }
 
     public HDRColor copy() {

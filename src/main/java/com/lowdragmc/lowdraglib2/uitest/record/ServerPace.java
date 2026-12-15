@@ -24,12 +24,12 @@ final class ServerPace {
 
     void await(@Nullable MinecraftServer server, boolean paused, double videoSeconds) {
         if (server == null) return;
-        var rate = server.tickRateManager();
-        if (baseTicks < 0 || paused || rate.isFrozen() || rate.isSprinting()) {
+        // Minecraft 1.20.1 has a fixed 20 Hz server clock and no tick-rate manager.
+        if (baseTicks < 0 || paused) {
             rebase(server, videoSeconds);
             return;
         }
-        long expected = baseTicks + (long) ((videoSeconds - baseSeconds) * rate.tickrate());
+        long expected = baseTicks + (long) ((videoSeconds - baseSeconds) * 20.0);
         if (expected - server.getTickCount() > MAX_BEHIND) {
             rebase(server, videoSeconds);
             return;

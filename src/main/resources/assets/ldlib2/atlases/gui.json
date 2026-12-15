@@ -1,0 +1,67 @@
+{
+  "sources": [
+    {
+      "type": "unstitch",
+      "resource": "minecraft:gui/toasts",
+      "divisor_x": 256,
+      "divisor_y": 256,
+      "regions": [
+        {
+          "sprite": "minecraft:toast/advancement",
+          "x": 0,
+          "y": 0,
+          "width": 160,
+          "height": 32
+        },
+        {
+          "sprite": "minecraft:toast/recipe_book",
+          "x": 0,
+          "y": 32,
+          "width": 160,
+          "height": 32
+        },
+        {
+          "sprite": "minecraft:toast/system",
+          "x": 0,
+          "y": 64,
+          "width": 160,
+          "height": 32
+        }
+      ]
+    },
+    {
+      "type": "unstitch",
+      "resource": "minecraft:gui/widgets",
+      "divisor_x": 256,
+      "divisor_y": 256,
+      "regions": [
+        {
+          "sprite": "minecraft:widget/button_disabled",
+          "x": 0,
+          "y": 46,
+          "width": 200,
+          "height": 20
+        },
+        {
+          "sprite": "minecraft:widget/button",
+          "x": 0,
+          "y": 66,
+          "width": 200,
+          "height": 20
+        },
+        {
+          "sprite": "minecraft:widget/button_highlighted",
+          "x": 0,
+          "y": 86,
+          "width": 200,
+          "height": 20
+        }
+      ]
+    },
+    {
+      "type": "directory",
+      "source": "gui/sprites",
+      "prefix": ""
+    }
+  ]
+}

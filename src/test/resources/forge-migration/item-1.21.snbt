@@ -1,0 +1,1 @@
+{id:"minecraft:diamond_sword",count:2,components:{"minecraft:damage":7,"minecraft:custom_name":{text:"Emitter"},"minecraft:custom_data":{effect:"photon:flame",seed:99L,bytes:[B;1b,2b,3b]},"minecraft:enchantments":{levels:{"minecraft:unbreaking":3},show_in_tooltip:0b}}}
